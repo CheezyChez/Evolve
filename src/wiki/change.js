@@ -3,6 +3,17 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `2.0.2`,
+        date: `12/12/2026`,
+        changes: [
+            `God Stones for Trial of the Gods: a new Trial tab appears during a Trial run. Awaken the Altar, finish 10 sets of quests to earn God Stones, and spend them on Blessings that weaken the Trial's penalties. Each Blessing has 5 levels, and level 5 removes a penalty completely. The tab has its own artwork.`,
+            `Divine perk upgrades: 13 original star-based perks (Blackhole, Trade, Creator, Mass Extinction, Explorer, Miner's Dream, Whitehole, Heavyweight, Anarchist, Ascended, Soul Sponge, Nightmare and Gladiator) now work as rank 7 when earned at 10 stars in Trial of the Gods. Ranks 1-5 work exactly like the original game, and 6-9 count as 5.`,
+            `Scenario achievements (Joyless, Steelen, Wheelbarrow, Dissipated, Technophobe, Lamentis, Escape Velocity and others) only count the original challenge genes again, up to 5 stars, so their perks stay as they are.`,
+            `New challenge perks now grow from 1 to 5 stars and double at 10 stars (Divine).`,
+            `The changelog popup (click or hover the version number) now scrolls and shows every version of this fan fork, starting from 2.0.1.`
+        ]
+    },
+    {
         version: `2.0.1`,
         date: `12/12/2026`,
         changes: [
@@ -3632,11 +3643,17 @@ export function getTopChange(elm){
         }
     }
 
-    for (let idx=index; idx>=0; idx--){
-        elm.append(`<div class="type"><h2 class="has-text-warning">v${changeList[idx].version}${changeList[idx].hasOwnProperty('revision') ? changeList[idx].revision : ''}</h2><span class="has-text-caution">${changeList[idx].date}</span></div>`);
+    // Fan fork: show every fork version (2.0.1 and newer), newest first, in a scrollable box
+    let box = $(`<div class="forkChangelog" style="max-height: 60vh; overflow-y: auto; padding-right: 0.5rem;"></div>`);
+    for (let idx=0; idx<changeList.length; idx++){
+        if (parseInt(changeList[idx].version) < 2){
+            break;
+        }
+        box.append(`<div class="type"><h2 class="has-text-warning">v${changeList[idx].version}${changeList[idx].hasOwnProperty('revision') ? changeList[idx].revision : ''}</h2><span class="has-text-caution">${changeList[idx].date}</span></div>`);
         for (let i=0; i<changeList[idx].changes.length; i++){
-            elm.append(`<div class="desc condense">${changeList[idx].changes[i]}</div>`);
+            box.append(`<div class="desc condense">${changeList[idx].changes[i]}</div>`);
         }
     }
+    elm.append(box);
     return elm;
 }

@@ -1269,7 +1269,7 @@ if (convertVersion(global['version']) < 104009){
 
 
 
-global['version'] = '2.0.1';
+global['version'] = '2.0.2';
 delete global['revision'];
 delete global['beta'];
 
@@ -2289,7 +2289,7 @@ function setRegionStates(reset){
             'showCiv','showCity','showIndustry','showPowerGrid','showMechLab','showShipYard',
             'showResearch','showCivic','showMil','showResources','showMarket','showStorage',
             'showGenetics','showSpace','showDeep','showGalactic','showPortal','showEden','showOuter',
-            'showTau','showEjector','showCargo','showAlchemy','showGovernor','arpa','showPsychic','showWish'
+            'showTau','showEjector','showCargo','showAlchemy','showGovernor','arpa','showPsychic','showWish','showTrial'
         ],
         space: [
             'moon','red','hell','sun','gas','gas_moon','belt','dwarf','alpha','proxima',

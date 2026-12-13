@@ -3,6 +3,7 @@ import { tagEvent, calcPrestige, updateResetStats } from './functions.js';
 import { races, planetTraits } from './races.js';
 import { unlockAchieve, unlockFeat, checkAchievements, universeAffix, alevel } from './achieve.js';
 import { trialUnseal } from './functions.js';
+import { perkRank } from './functions.js';
 
 // Mutual Assured Destruction
 export function warhead(){
@@ -195,7 +196,7 @@ export function bioseed(){
     let probes = global.starDock.probes.count + 1;
     let gecks = global.starDock.hasOwnProperty('geck') ? global.starDock.geck.count : 0;
     if (global.stats.achieve['explorer']){
-        probes += global.stats.achieve['explorer'].l;
+        probes += perkRank('explorer');
     }
     global['race'] = {
         species : 'protoplasm',

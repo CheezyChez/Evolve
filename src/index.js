@@ -14,6 +14,7 @@ import { renderFortress, buildFortress, drawMechLab, clearMechDrag, drawHellObse
 import { renderEdenic } from './edenic.js';
 import { drawShipYard, clearShipDrag, renderTauCeti } from './truepath.js';
 import { arpa, clearGeneticsDrag } from './arpa.js';
+import { drawTrialTab } from './godstones.js';
 
 export function mainVue(){
     vBind({
@@ -309,6 +310,7 @@ export function initTabs(){
         loadTab(`mTabArpa`);
         loadTab(`mTabStats`);
         loadTab(`mTabObserve`);
+        loadTab(`mTabTrial`);
     }
     else {
         loadTab(global.settings.civTabs);
@@ -330,6 +332,7 @@ export function loadTab(tab){
         clearElement($(`#mTabArpa`));
         clearElement($(`#mTabStats`));
         clearElement($(`#mTabObserve`));
+        clearElement($(`#mTabTrial`));
     }
     else {
         tagEvent('page_view',{ page_title: `Evolve - All Tabs` });
@@ -874,6 +877,10 @@ export function loadTab(tab){
             if (!global.settings.tabLoad){
                 tagEvent('page_view',{ page_title: `Evolve - Settings` });
             }
+            break;
+        case 9:
+        case 'mTabTrial':
+            drawTrialTab();
             break;
         case 'mTabObserve':
         default:
@@ -1474,6 +1481,15 @@ export function index(){
         <div id="mTabObserve"></div>
     </b-tab-item>`);
     tabs.append(observe);
+
+    // Trial of the Gods tab (expansion): God Stones, quests and Blessings. Only shown during a Trial run.
+    let trial = $(`<b-tab-item :visible="s.showTrial">
+        <template slot="header">
+            {{ 'gods_tab' | label }}
+        </template>
+        <div id="mTabTrial"></div>
+    </b-tab-item>`);
+    tabs.append(trial);
 
     // Right Column
     columns.append(`<div id="queueColumn" class="queueCol column"></div>`);

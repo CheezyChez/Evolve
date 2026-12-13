@@ -13,6 +13,7 @@ import { defineGovernor, govActive } from './governor.js';
 import { ascend, terraform, apotheosis } from './resets.js';
 import { loadTab } from './index.js';
 import { loc } from './locale.js';
+import { perkRank } from './functions.js';
 
 const spaceProjects = {
     spc_home: {
@@ -915,7 +916,7 @@ const spaceProjects = {
                 if (global.tech['shelving'] && global.tech.shelving >= 3){
                     multiplier *= 1.5;
                 }
-                multiplier *= global.stats.achieve['blackhole'] ? 1 + (global.stats.achieve.blackhole.l * 0.05) : 1;
+                multiplier *= global.stats.achieve['blackhole'] ? 1 + (perkRank('blackhole') * 0.05) : 1;
                 if (h){
                     return global.tech['shelving'] && global.tech.shelving >= 2 ? multiplier * 3 : multiplier;
                 }
@@ -6596,7 +6597,7 @@ export function gatewayStorage(){
         multiplier *= 1.05;
     }
     if (global.stats.achieve['blackhole']){
-        multiplier *= 1 + global.stats.achieve.blackhole.l * 0.05;
+        multiplier *= 1 + perkRank('blackhole') * 0.05;
     }
     multiplier *= global.tech['world_control'] ? 2 : 1;
     return multiplier;
@@ -7294,7 +7295,7 @@ export function fuel_adjust(fuel,drain,wiki){
         fuel *= factor ** num_driver_on;
     }
     if (global.stats.achieve['heavyweight']){
-        fuel *= 0.96 ** global.stats.achieve['heavyweight'].l;
+        fuel *= 0.96 ** perkRank('heavyweight');
     }
     if (global.city.ptrait.includes('dense')){
         fuel *= planetTraits.dense.vars()[2];
@@ -7319,7 +7320,7 @@ export function int_fuel_adjust(fuel){
         fuel *= 1.2 + (0.3 * darkEffect('heavy'));
     }
     if (global.stats.achieve['heavyweight']){
-        fuel *= 0.96 ** global.stats.achieve['heavyweight'].l;
+        fuel *= 0.96 ** perkRank('heavyweight');
     }
     if (global.race['heavy']){
         fuel *= 1 + (traits.heavy.vars()[0] / 100);
@@ -8607,7 +8608,7 @@ export function terraformLab(wiki){
                 planet.geology[r] += keyMultiplier();
                 let max = 30;
                 if (global.stats.achieve['whitehole']){
-                    max += global.stats.achieve['whitehole'].l * 5;
+                    max += perkRank('whitehole') * 5;
                 }
                 if (planet.biome === 'eden'){
                     max += 5;

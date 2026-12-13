@@ -97,3 +97,15 @@ Only resets every run can reach are used (Vacuum Collapse, Terraform and the Tru
 - Version is now 2.0.1 (in-game changelog lists everything).
 - Prestige requirements (Plasmids + Anti-Plasmids owned): Gauntlet 500, Land Limit 1,000, Dark Ages 1,000, Total Collapse 2,500, Doomsday 2,500, Hell Siege 5,000, Eden's Gate 10,000, Trial of the Gods 25,000. Below the requirement the safety nets are off (food surplus rule, penalty limits, cost cap), so the challenge can be impossible.
 - Reset reward multiplier (challenge_multiplier) extended past 5 stars: x1.7, x2, x2.35, x2.75, x3.25 (heavy universe bonus up to x1.5).
+
+## God Stones (Trial of the Gods)
+- src/godstones.js. State in global.race.gods {unlocked, stones, earned, set, up{}} (per run, saved in the save code).
+- Trial tab = main tab index 9 (after the hidden Hell Observation tab), visible via global.settings.showTrial while divine_trial is active.
+- Awaken the Altar: 400 Knowledge + $500. 10 quest sets (citizens / max Knowledge / one building), 1 stone each.
+- Blessings (5 levels, 1 stone each): Wisdom (Knowledge x2 -> x1), Prosperity (build +50% -> 0), Plenty (storage -50% -> 0), Harvest (food -40% -> 0), Tribute (taxes -40% -> 0), Valor (army -30% -> 0), Fertility (growth -30% -> 0), Spirit (max morale -25 -> 0).
+
+## Version 2.0.2
+- perkRank(a) (functions.js): original star perks Blackhole, Trade, Creator, Mass Extinction, Explorer, Miner's Dream, Whitehole, Heavyweight, Anarchist, Ascended, Soul Sponge, Nightmare, Gladiator: ranks 1-5 as original, 6-9 = 5, 10 stars = rank 7. Used at every perk-effect read (37 sites) and in their perk descriptions. Universe-count code in actions.js (~line 1034) and harmonyEffect keep raw levels.
+- Scenario achievements (scenarioAchieves) get their rank from origAlevel(): original genes only, max 5.
+- perkLvl (new challenge perks): min(l,5), +5 at 10 stars (double).
+- Version 2.0.2; the version popup changelog shows all 2.x versions in a scrollable box.

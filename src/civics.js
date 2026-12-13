@@ -11,6 +11,7 @@ import { jobScale } from './jobs.js';
 import { templeCount } from './actions.js';
 import { astrologySign, astroVal } from './seasons.js';
 import { warhead } from './resets.js';
+import { perkRank } from './functions.js';
 
 // Sets up government in civics tab
 export function defineGovernment(define){
@@ -446,7 +447,7 @@ function drawGovModal(){
                         time = Math.round(time * (1 + traits.unorganized.vars()[0] / 100));
                     }
                     if (global.stats.achieve['anarchist']){
-                        time = Math.round(time * (1 - (global.stats.achieve['anarchist'].l / 10)));
+                        time = Math.round(time * (1 - (perkRank('anarchist') / 10)));
                     }
                     if (global.race['lawless']){
                         time = Math.round(time * ((100 - traits.lawless.vars()[0]) / 100));

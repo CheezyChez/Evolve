@@ -22,7 +22,10 @@ import { index, mainVue, initTabs, loadTab } from './index.js';
 import { setWeather, seasonDesc, astrologySign, astroVal } from './seasons.js';
 import { getTopChange } from './wiki/change.js';
 import { enableDebug, updateDebugData } from './debug.js';
-import { expMod, infLevel, perkLvl, trialSeal, expSafety } from './functions.js';
+import { expMod, infLevel, perkLvl, trialSeal, expSafety, scenarioClamp } from './functions.js';
+import { godTick, godPenalty } from './godstones.js';
+import { perkRank } from './functions.js';
+scenarioClamp();
 trialSeal();
 
 {
@@ -781,7 +784,7 @@ drawPet();
 
 if (global.race.species === 'protoplasm'){
     global.resource.RNA.display = true;
-    let perk_rank = global.stats.feat['master'] && global.stats.achieve['ascended'] && global.stats.achieve.ascended.l > 0 ? Math.min(global.stats.achieve.ascended.l,global.stats.feat['master']) : 0;
+    let perk_rank = global.stats.feat['master'] && global.stats.achieve['ascended'] && perkRank('ascended') > 0 ? Math.min(perkRank('ascended'),global.stats.feat['master']) : 0;
     if (global['sim']){ perk_rank = 5; }
     if (perk_rank > 0 && !global.evolution['mloaded']){
         let evolve_actions = ['dna','membrane','organelles','nucleus','eukaryotic_cell','mitochondria'];
@@ -1260,7 +1263,7 @@ function fastLoop(){
         if (global['resource']['RNA'].amount >= 2 && !global.evolution['dna']){
             global.evolution['dna'] = 1;
             global.resource.DNA.display = true;
-            if (global.stats.achieve['mass_extinction'] && global.stats.achieve['mass_extinction'].l > 1){
+            if (global.stats.achieve['mass_extinction'] && perkRank('mass_extinction') > 1){
                 modRes('RNA', global.resource.RNA.max);
                 modRes('DNA', global.resource.RNA.max);
             }
@@ -1594,7 +1597,7 @@ function fastLoop(){
                             }
                         }
                         if (global.stats.achieve.hasOwnProperty('trade')){
-                            let rank = global.stats.achieve.trade.l * 2;
+                            let rank = perkRank('trade') * 2;
                             if (rank > 10){ rank = 10; }
                             rate *= 1 + (rank / 100);
                         }
@@ -1613,7 +1616,7 @@ function fastLoop(){
 
                     let rate = tradeRatio[res];
                     if (global.stats.achieve.hasOwnProperty('trade')){
-                        let rank = global.stats.achieve.trade.l;
+                        let rank = perkRank('trade');
                         if (rank > 5){ rank = 5; }
                         rate *= 1 - (rank / 100);
                     }
@@ -1716,7 +1719,7 @@ function fastLoop(){
                     imprt_vol *= 1 + (mastery / 100);
                 }
                 if (global.stats.achieve.hasOwnProperty('trade')){
-                    let rank = global.stats.achieve.trade.l;
+                    let rank = perkRank('trade');
                     if (rank > 5){ rank = 5; }
                     imprt_vol *= 1 + (rank / 50);
                     exprt_vol *= 1 - (rank / 100);
@@ -3232,6 +3235,7 @@ function fastLoop(){
         }
 
         trialSeal();
+        godTick();
         expansionGoals();
         if (global.race['gloom_age']){
             moraleCap -= 20;
@@ -3243,7 +3247,7 @@ function fastLoop(){
         moraleCap += infLevel('inf_soul');
         moraleCap += perkLvl('gloom_age') + perkLvl('eden_gate');
         if (global.race['divine_trial']){
-            moraleCap -= 25;
+            moraleCap += godPenalty('spirit');
         }
 
         let m_min = 50;
@@ -8170,8 +8174,8 @@ function midLoop(){
     const astroSign = astrologySign();
     if (global.race.species === 'protoplasm'){
         let base = 100;
-        if (global.stats.achieve['mass_extinction'] && global.stats.achieve['mass_extinction'].l > 1){
-            base += 50 * (global.stats.achieve['mass_extinction'].l - 1);
+        if (global.stats.achieve['mass_extinction'] && perkRank('mass_extinction') > 1){
+            base += 50 * (perkRank('mass_extinction') - 1);
         }
         var caps = {
             RNA: base,
@@ -10842,7 +10846,7 @@ function midLoop(){
                     let gene_multi = 1 + (global.genes['synthesis'] ? global.genes['synthesis'] : 0);
                     let gene = (2 ** (global.race.mutation - 1)) * gene_multi;
                     if (global.stats.achieve['creator']){
-                        gene = Math.round(gene * (1 + (global.stats.achieve['creator'].l * 0.5)));
+                        gene = Math.round(gene * (1 + (perkRank('creator') * 0.5)));
                     }
                     global.resource.Genes.amount += gene;
                     global.resource.Genes.display = true;

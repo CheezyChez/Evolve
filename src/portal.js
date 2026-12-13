@@ -17,6 +17,7 @@ import { loc } from './locale.js';
 import { defineIndustry, addSmelter } from './industry.js';
 import { arpa } from './arpa.js';
 import { jobName } from './jobs.js';
+import { perkRank } from './functions.js';
 
 const fortressModules = {
     prtl_fortress: {
@@ -7637,8 +7638,8 @@ export function mechRating(mech,boss){
     }
 
     if (boss){
-        if (global.stats.achieve['gladiator'] && global.stats.achieve.gladiator.l > 0){
-            rating *= 1 + global.stats.achieve.gladiator.l * 0.1;
+        if (global.stats.achieve['gladiator'] && perkRank('gladiator') > 0){
+            rating *= 1 + perkRank('gladiator') * 0.1;
         }
         if (mech.size === 'titan' || mech.size === 'archfiend'){
             rating *= 1.1;
@@ -7659,8 +7660,8 @@ export function mechRating(mech,boss){
         return damage;
     }
     else {
-        if (global.stats.achieve['gladiator'] && global.stats.achieve.gladiator.l > 0){
-            rating *= 1 + global.stats.achieve.gladiator.l * 0.2;
+        if (global.stats.achieve['gladiator'] && perkRank('gladiator') > 0){
+            rating *= 1 + perkRank('gladiator') * 0.2;
         }
 
         if (global.portal.spire.type === 'concrete'){

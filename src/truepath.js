@@ -13,6 +13,7 @@ import { arpa } from './arpa.js';
 import { matrix, retirement, gardenOfEden } from './resets.js';
 import { traitCostMod } from './races.js';
 import { loc } from './locale.js';
+import { perkRank } from './functions.js';
 
 const outerTruth = {
     spc_titan: {
@@ -5499,7 +5500,7 @@ export function tpStorageMultiplier(type,heavy,wiki){
         multiplier *= 1 + (traits.pack_rat.vars()[1] / 100);
     }
     if (global.stats.achieve['blackhole']){
-        multiplier *= 1 + global.stats.achieve.blackhole.l * 0.05;
+        multiplier *= 1 + perkRank('blackhole') * 0.05;
     }
     if (global.tech['world_control']){
         multiplier *= 3;

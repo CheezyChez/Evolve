@@ -10,6 +10,7 @@ import { govEffect } from './civics.js';
 import { highPopAdjust, production, teamster } from './prod.js';
 import { loc } from './locale.js';
 import { expMod } from './functions.js';
+import { perkRank } from './functions.js';
 
 export const resource_values = {
     Food: 5,
@@ -675,8 +676,8 @@ export function drawResourceTab(tab){
 export function defineResources(wiki){
     if (global.race.species === 'protoplasm'){
         let base = 100;
-        if (global.stats.achieve['mass_extinction'] && global.stats.achieve['mass_extinction'].l > 1){
-            base += 50 * (global.stats.achieve['mass_extinction'].l - 1);
+        if (global.stats.achieve['mass_extinction'] && perkRank('mass_extinction') > 1){
+            base += 50 * (perkRank('mass_extinction') - 1);
         }
         loadResource('RNA',wiki,base,1,false);
         loadResource('DNA',wiki,base,1,false);
@@ -1429,7 +1430,7 @@ export function marketItem(mount,market_item,name,color,full){
                 let price = tradeSellPrice(res);
                 let rate = tradeRatio[res];
                 if (global.stats.achieve.hasOwnProperty('trade')){
-                    let rank = global.stats.achieve.trade.l;
+                    let rank = perkRank('trade');
                     if (rank > 5){ rank = 5; }
                     rate *= 1 - (rank / 100);
                 }
@@ -1467,7 +1468,7 @@ export function marketItem(mount,market_item,name,color,full){
                     rate *= 1 + (mastery / 100);
                 }
                 if (global.stats.achieve.hasOwnProperty('trade')){
-                    let rank = global.stats.achieve.trade.l;
+                    let rank = perkRank('trade');
                     if (rank > 5){ rank = 5; }
                     rate *= 1 + (rank / 50);
                 }
@@ -1800,7 +1801,7 @@ export function galacticTrade(modal){
                     buy_vol *= 1 + (mastery / 100);
                 }
                 if (global.stats.achieve.hasOwnProperty('trade')){
-                    let rank = global.stats.achieve.trade.l;
+                    let rank = perkRank('trade');
                     if (rank > 5){ rank = 5; }
                     buy_vol *= 1 + (rank / 50);
                 }
@@ -1811,7 +1812,7 @@ export function galacticTrade(modal){
                 let offers = galaxyOffers();
                 let sell_vol = offers[idx].sell.vol;
                 if (global.stats.achieve.hasOwnProperty('trade')){
-                    let rank = global.stats.achieve.trade.l;
+                    let rank = perkRank('trade');
                     if (rank > 5){ rank = 5; }
                     sell_vol *= 1 - (rank / 100);
                 }
@@ -2663,7 +2664,7 @@ export function crateValue(){
     if (global.stats.achieve['banana'] && global.stats.achieve.banana.l >= 3){
         create_value *= 1.1;
     }
-    create_value *= global.stats.achieve['blackhole'] ? 1 + (global.stats.achieve.blackhole.l * 0.05) : 1;
+    create_value *= global.stats.achieve['blackhole'] ? 1 + (perkRank('blackhole') * 0.05) : 1;
     return Math.round(spatialReasoning(create_value));
 }
 
@@ -2685,7 +2686,7 @@ export function containerValue(){
     if (fathom > 0){
         container_value *= 1 + (traits.pack_rat.vars(1)[0] / 100 * fathom);
     }
-    container_value *= global.stats.achieve['blackhole'] ? 1 + (global.stats.achieve.blackhole.l * 0.05) : 1;
+    container_value *= global.stats.achieve['blackhole'] ? 1 + (perkRank('blackhole') * 0.05) : 1;
     return Math.round(spatialReasoning(container_value));
 }
 

@@ -5,6 +5,7 @@ import { actions } from './actions.js';
 import { universe_affixes, universe_types, piracy } from './space.js';
 import { monsters } from './portal.js';
 import { loc } from './locale.js'
+import { perkRank, scenarioAchieves } from './functions.js';
 
 const achieve_list = {
     misc: [
@@ -335,7 +336,7 @@ export function unlockAchieve(achievement,small,rank,universe){
         global.settings.msgFilters.achievements.unlocked = true;
         global.settings.msgFilters.achievements.vis = true;
     }
-    let a_level = alevel();
+    let a_level = scenarioAchieves.includes(achievement) ? origAlevel() : alevel();
     let unlock = false;
     let redraw = false;
     if (typeof rank === "undefined" || rank > a_level){
@@ -544,6 +545,15 @@ export function challengeIcon(){
             }
         );
     }
+}
+
+// Star level from the original challenge genes only (max 5), used for scenario achievements
+export function origAlevel(){
+    let a_level = 1;
+    ['no_plasmid','no_trade','no_craft','no_crispr','weak_mastery','nerfed','badgenes'].forEach(function(g){
+        if (global.race[g]){ a_level++; }
+    });
+    return Math.min(a_level, 5);
 }
 
 export function alevel(){
@@ -1067,11 +1077,11 @@ export const perkList = {
     blackhole: {
         name: loc(`achieve_blackhole_name`),
         desc(wiki){
-            let bonus = wiki ? "5/10/15/20/25" : global.stats.achieve['blackhole'] ? global.stats.achieve.blackhole.l * 5 : 5;
+            let bonus = wiki ? "5/10/15/20/25" : global.stats.achieve['blackhole'] ? perkRank('blackhole') * 5 : 5;
             return loc("achieve_perks_blackhole",[bonus]);
         },
         active(){
-            return global.stats.achieve['blackhole'] && global.stats.achieve.blackhole.l >= 1 ? true : false;
+            return global.stats.achieve['blackhole'] && perkRank('blackhole') >= 1 ? true : false;
         },
         notes: [
             loc(`wiki_perks_achievement_note`,[`<span class="has-text-caution">${loc(`achieve_blackhole_name`)}</span>`]),
@@ -1081,12 +1091,12 @@ export const perkList = {
     trade: {
         name: loc(`achieve_trade_name`),
         desc(wiki){
-            let bonus1 = wiki ? "2/4/6/8/10" : global.stats.achieve['trade'] ? global.stats.achieve.trade.l * 2 : 2;
-            let bonus2 = wiki ? "1/2/3/4/5" : global.stats.achieve['trade'] ? global.stats.achieve.trade.l : 1;
+            let bonus1 = wiki ? "2/4/6/8/10" : global.stats.achieve['trade'] ? perkRank('trade') * 2 : 2;
+            let bonus2 = wiki ? "1/2/3/4/5" : global.stats.achieve['trade'] ? perkRank('trade') : 1;
             return loc("achieve_perks_trade",[bonus1,bonus2]);
         },
         active(){
-            return global.stats.achieve['trade'] && global.stats.achieve.trade.l >= 1 ? true : false;
+            return global.stats.achieve['trade'] && perkRank('trade') >= 1 ? true : false;
         },
         notes: [
             loc(`wiki_perks_achievement_note`,[`<span class="has-text-caution">${loc(`achieve_trade_name`)}</span>`]),
@@ -1096,11 +1106,11 @@ export const perkList = {
     creator: {
         name: loc(`achieve_creator_name`),
         desc(wiki){
-            let bonus = wiki ? "1.5/2/2.5/3/3.5" : 1 + (global.stats.achieve['creator'] ? global.stats.achieve['creator'].l * 0.5 : 0.5);
+            let bonus = wiki ? "1.5/2/2.5/3/3.5" : 1 + (global.stats.achieve['creator'] ? perkRank('creator') * 0.5 : 0.5);
             return loc("achieve_perks_creator",[bonus]);
         },
         active(){
-            return global.stats.achieve['creator'] && global.stats.achieve.creator.l >= 1 ? true : false;
+            return global.stats.achieve['creator'] && perkRank('creator') >= 1 ? true : false;
         },
         notes: [
             loc(`wiki_perks_achievement_note`,[`<span class="has-text-caution">${loc(`achieve_creator_name`)}</span>`]),
@@ -1115,17 +1125,17 @@ export const perkList = {
                     return loc("achieve_perks_mass_extinction");
                 },
                 active(){
-                    return global.stats.achieve['mass_extinction'] && global.stats.achieve['mass_extinction'].l >= 1 ? true : false;
+                    return global.stats.achieve['mass_extinction'] && perkRank('mass_extinction') >= 1 ? true : false;
                 }
             },
             {
                 desc(wiki){
-                    let rank = global.stats.achieve['mass_extinction'] ? global.stats.achieve.mass_extinction.l : 1;
+                    let rank = global.stats.achieve['mass_extinction'] ? perkRank('mass_extinction') : 1;
                     let bonus = wiki ? "0/50/100/150/200" : (rank - 1) * 50;
                     return loc("achieve_perks_mass_extinction2",[bonus]);
                 },
                 active(){
-                    return global.stats.achieve['mass_extinction'] && global.stats.achieve.mass_extinction.l > 1 ? true : false;
+                    return global.stats.achieve['mass_extinction'] && perkRank('mass_extinction') > 1 ? true : false;
                 }
             }
         ],
@@ -1149,11 +1159,11 @@ export const perkList = {
     explorer: {
         name: loc(`achieve_explorer_name`),
         desc(wiki){
-            let bonus = wiki ? "1/2/3/4/5" : global.stats.achieve['explorer'] ? global.stats.achieve['explorer'].l : 1;
+            let bonus = wiki ? "1/2/3/4/5" : global.stats.achieve['explorer'] ? perkRank('explorer') : 1;
             return loc("achieve_perks_explorer",[bonus]);
         },
         active(){
-            return global.stats.achieve['explorer'] && global.stats.achieve.explorer.l >= 1 ? true : false;
+            return global.stats.achieve['explorer'] && perkRank('explorer') >= 1 ? true : false;
         },
         notes: [
             loc(`wiki_perks_achievement_note`,[`<span class="has-text-caution">${loc(`achieve_explorer_name`)}</span>`]),
@@ -1163,11 +1173,11 @@ export const perkList = {
     miners_dream: {
         name: loc(`achieve_miners_dream_name`),
         desc(wiki){
-            let numGeo = wiki ? "1/2/3/5/7" : global.stats.achieve['miners_dream'] ? global.stats.achieve['miners_dream'].l >= 4 ? global.stats.achieve['miners_dream'].l * 2 - 3 : global.stats.achieve['miners_dream'].l : 0;
+            let numGeo = wiki ? "1/2/3/5/7" : global.stats.achieve['miners_dream'] ? perkRank('miners_dream') >= 4 ? perkRank('miners_dream') * 2 - 3 : perkRank('miners_dream') : 0;
             return loc("achieve_perks_miners_dream",[numGeo]);
         },
         active(){
-            return global.stats.achieve['miners_dream'] && global.stats.achieve.miners_dream.l >= 1 ? true : false;
+            return global.stats.achieve['miners_dream'] && perkRank('miners_dream') >= 1 ? true : false;
         },
         notes: [
             loc(`wiki_perks_achievement_note`,[`<span class="has-text-caution">${loc(`achieve_miners_dream_name`)}</span>`]),
@@ -1304,7 +1314,7 @@ export const perkList = {
             },
             {
                 desc(wiki){
-                    let bonus = wiki ? "5/10/15/20/25" : global.stats.achieve['whitehole'] ? global.stats.achieve['whitehole'].l * 5 : 5;
+                    let bonus = wiki ? "5/10/15/20/25" : global.stats.achieve['whitehole'] ? perkRank('whitehole') * 5 : 5;
                     return loc("achieve_perks_whitehole2",[bonus]);
                 },
                 active(){
@@ -1313,7 +1323,7 @@ export const perkList = {
             },
             {
                 desc(wiki){
-                    let bonus = wiki ? "1/2/3/4/5" : global.stats.achieve['whitehole'] ? global.stats.achieve['whitehole'].l : 1;
+                    let bonus = wiki ? "1/2/3/4/5" : global.stats.achieve['whitehole'] ? perkRank('whitehole') : 1;
                     return loc("achieve_perks_whitehole3",[bonus]);
                 },
                 active(){
@@ -1329,7 +1339,7 @@ export const perkList = {
     heavyweight: {
         name: loc(`achieve_heavyweight_name`),
         desc(wiki){
-            let bonus = wiki ? "4/8/12/16/20" : global.stats.achieve['heavyweight'] ? global.stats.achieve['heavyweight'].l * 4 : 4;
+            let bonus = wiki ? "4/8/12/16/20" : global.stats.achieve['heavyweight'] ? perkRank('heavyweight') * 4 : 4;
             return loc("achieve_perks_heavyweight",[bonus]);
         },
         active(){
@@ -1439,11 +1449,11 @@ export const perkList = {
     anarchist: {
         name: loc(`achieve_anarchist_name`),
         desc(wiki){
-            let bonus = wiki ? "10/20/30/40/50" : global.stats.achieve['anarchist'] ? global.stats.achieve['anarchist'].l * 10 : 10;
+            let bonus = wiki ? "10/20/30/40/50" : global.stats.achieve['anarchist'] ? perkRank('anarchist') * 10 : 10;
             return loc("achieve_perks_anarchist",[bonus]);
         },
         active(){
-            return global.stats.achieve['anarchist'] && global.stats.achieve['anarchist'].l >= 1 ? true : false;
+            return global.stats.achieve['anarchist'] && perkRank('anarchist') >= 1 ? true : false;
         },
         notes: [
             loc(`wiki_perks_achievement_note`,[`<span class="has-text-caution">${loc(`achieve_anarchist_name`)}</span>`]),
@@ -1472,7 +1482,7 @@ export const perkList = {
                     return loc("achieve_perks_ascended1",[genes]);
                 },
                 active(){
-                    return global.stats.achieve['ascended'] && global.stats.achieve['ascended'].l >= 1 ? true : false;
+                    return global.stats.achieve['ascended'] && perkRank('ascended') >= 1 ? true : false;
                 }
             },
             {
@@ -1779,11 +1789,11 @@ export const perkList = {
     gladiator: {
         name: loc(`achieve_gladiator_name`),
         desc(wiki){
-            let mech = wiki ? "20/40/60/80/100" : global.stats.achieve['gladiator'] ? global.stats.achieve.gladiator.l * 20 : 20;
+            let mech = wiki ? "20/40/60/80/100" : global.stats.achieve['gladiator'] ? perkRank('gladiator') * 20 : 20;
             return loc("achieve_perks_gladiator",[mech]);
         },
         active(){
-            return global.stats.achieve['gladiator'] && global.stats.achieve.gladiator.l >= 1 ? true : false;
+            return global.stats.achieve['gladiator'] && perkRank('gladiator') >= 1 ? true : false;
         },
         notes: [
             loc(`wiki_perks_achievement_note`,[`<span class="has-text-caution">${loc(`achieve_gladiator_name`)}</span>`]),
@@ -2773,8 +2783,8 @@ Object.keys(expansionPerkData).forEach(function(a){
         name: loc(`achieve_${a}_name`),
         desc(wiki){
             let lvl = global.stats.achieve[a] ? global.stats.achieve[a].l : 1;
-            let eff = function(x){ return x + Math.max(0, x - 5); };
-            let bonus = wiki ? [1,2,3,4,5,6,7,8,9,10].map(function(x){ return eff(x) * d.v; }).join('/') : eff(lvl) * d.v;
+            let eff = function(x){ return Math.min(x, 5) + (x >= 10 ? 5 : 0); };
+            let bonus = wiki ? [1,2,3,4,5].map(function(x){ return eff(x) * d.v; }).join('/') + ` (${loc('star_divine')}: ${eff(10) * d.v})` : eff(lvl) * d.v;
             return loc(`achieve_perks_exp_${d.t}`,[bonus]);
         },
         active(){
@@ -2782,9 +2792,16 @@ Object.keys(expansionPerkData).forEach(function(a){
         },
         notes: [
             loc(`wiki_perks_achievement_note`,[`<span class="has-text-caution">${loc(`achieve_${a}_name`)}</span>`]),
-            loc(`wiki_perks_achievement_note_scale`,[`<span class="has-text-caution">${loc(`achieve_${a}_name`)}</span>`])
+            loc(`wiki_perks_achievement_note_scale`,[`<span class="has-text-caution">${loc(`achieve_${a}_name`)}</span>`]),
+            loc(`wiki_perks_exp_divine_note`)
         ]
     };
+});
+// Divine (10 star) upgrade note for the original star-based perks (list kept local: this runs at load time)
+['blackhole','trade','creator','mass_extinction','explorer','miners_dream','whitehole','heavyweight','anarchist','ascended','soul_sponge','nightmare','gladiator'].forEach(function(p){
+    if (perkList[p] && Array.isArray(perkList[p].notes)){
+        perkList[p].notes.push(loc(`wiki_perks_divine_note`,[7]));
+    }
 });
 
 export function drawPerks(){

@@ -13,6 +13,7 @@ import { universeLevel, universeAffix, alevel } from './achieve.js';
 import { astrologySign, astroVal } from './seasons.js';
 import { shipCosts, TPShipDesc } from './truepath.js';
 import { mechCost, mechDesc } from './portal.js';
+import { godPenalty } from './godstones.js';
 
 var popperRef = false;
 export function popover(id,content,opts){
@@ -1941,7 +1942,7 @@ function divineTrialAdjust(costs, offset, wiki){
                 newCosts[res] = costs[res];
             }
             else {
-                newCosts[res] = function(){ return Math.round(costs[res](offset, wiki) * 1.5); }
+                newCosts[res] = function(){ return Math.round(costs[res](offset, wiki) * godPenalty('prosperity')); }
             }
         });
         return newCosts;
@@ -3594,10 +3595,22 @@ export function getTraitDesc(info, trait, opts){
 
 // ---- Infinite end-game upgrades ----
 export function perkLvl(a){
-    // Stars above 5 (Platinum, Diamond, Mythic, Cosmic) count double for expansion perks
+    // Expansion perks: ranks 1-5 scale normally; 10 stars (Divine, earned in Trial of the Gods) doubles the perk
     let l = global.stats.achieve[a] && global.stats.achieve[a].l ? global.stats.achieve[a].l : 0;
-    return l + Math.max(0, l - 5);
+    return Math.min(l, 5) + (l >= 10 ? 5 : 0);
 }
+
+// Original star-based perks (not scenario ones): ranks 1-5 work exactly like the original game,
+// 6-9 stars count as 5, and 10 stars (Divine) upgrades the perk to rank 7.
+export const divinePerks = ['blackhole','trade','creator','mass_extinction','explorer','miners_dream','whitehole','heavyweight','anarchist','ascended','soul_sponge','nightmare','gladiator'];
+export const divinePerkRank = 7;
+export function perkRank(a){
+    let l = global.stats.achieve[a] && global.stats.achieve[a].l ? global.stats.achieve[a].l : 0;
+    return l >= 10 ? divinePerkRank : Math.min(l, 5);
+}
+
+// Scenario achievements only count the original challenge genes (max 5 stars), like the original game
+export const scenarioAchieves = ['joyless','steelen','wheelbarrow','dissipated','technophobe','lamentis','escape_velocity','failed_history','iron_will'];
 
 export function infLevel(key){
     return global.city[key] && typeof global.city[key].count === 'number' ? global.city[key].count : 0;
@@ -3619,35 +3632,35 @@ export function expMod(kind){
         case 'food':
             if (global.race['barren_soil']){ p *= 0.6; }
             if (global.race['total_collapse']){ p *= 0.5; }
-            if (global.race['divine_trial']){ p *= 0.6; }
+            if (global.race['divine_trial']){ p *= godPenalty('harvest'); }
             break;
         case 'know':
             if (global.race['red_tape']){ p *= 1.6; }
             if (global.race['dark_ages']){ p *= 2.5; }
             if (global.race['eden_gate']){ p *= 2; }
             if (global.race['dull_minds']){ p *= 1.25; }
-            if (global.race['divine_trial']){ p *= 2; }
+            if (global.race['divine_trial']){ p *= godPenalty('wisdom'); }
             break;
         case 'storage':
             if (global.race['cramped']){ p *= 0.6; }
             if (global.race['dark_ages']){ p *= 0.75; }
             if (global.race['total_collapse']){ p *= 0.6; }
-            if (global.race['divine_trial']){ p *= 0.5; }
+            if (global.race['divine_trial']){ p *= godPenalty('granary'); }
             break;
         case 'army':
             if (global.race['weak_army']){ p *= 0.75; }
             if (global.race['hell_siege']){ p *= 0.6; }
-            if (global.race['divine_trial']){ p *= 0.7; }
+            if (global.race['divine_trial']){ p *= godPenalty('valor'); }
             break;
         case 'tax':
             if (global.race['poor_taxes']){ p *= 0.7; }
             if (global.race['total_collapse']){ p *= 0.6; }
-            if (global.race['divine_trial']){ p *= 0.6; }
+            if (global.race['divine_trial']){ p *= godPenalty('tribute'); }
             break;
         case 'growth':
             if (global.race['slow_growth']){ p *= 0.5; }
             if (global.race['eden_gate']){ p *= 0.5; }
-            if (global.race['divine_trial']){ p *= 0.7; }
+            if (global.race['divine_trial']){ p *= godPenalty('fertility'); }
             break;
     }
     // Floors keep stacked challenges possible (Trial of the Gods alone never reaches them)
@@ -4004,4 +4017,21 @@ export function expPrestigeNeed(){
 }
 export function expSafety(){
     return expPrestige() >= expPrestigeNeed();
+}
+
+// Scenario achievements never go above 5 stars (original genes only). Trims any extra stars a
+// 2.0.1 save may have recorded, including ones set aside during Trial of the Gods.
+export function scenarioClamp(){
+    [global.stats.achieve, global.stats['achieve_sealed']].forEach(function(store){
+        if (!store){ return; }
+        scenarioAchieves.forEach(function(a){
+            if (store[a] && typeof store[a] === 'object'){
+                Object.keys(store[a]).forEach(function(k){
+                    if (typeof store[a][k] === 'number' && store[a][k] > 5){
+                        store[a][k] = 5;
+                    }
+                });
+            }
+        });
+    });
 }

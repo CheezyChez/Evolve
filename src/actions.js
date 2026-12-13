@@ -18,6 +18,7 @@ import { techList, techPath } from './tech.js';
 import { defineGovernor, govActive, removeTask, gov_tasks } from './governor.js';
 import { bioseed } from './resets.js';
 import { loadTab } from './index.js';
+import { perkRank } from './functions.js';
 
 export const actions = {
     evolution: {
@@ -5376,7 +5377,7 @@ raceList.forEach(function(race){
                 });
                  
                 return (global.race.seeded 
-                    || (global.stats.achieve['mass_extinction'] && global.stats.achieve['mass_extinction'].l >= 1) 
+                    || (global.stats.achieve['mass_extinction'] && perkRank('mass_extinction') >= 1) 
                     || (global.stats.achieve[`extinct_${race}`] && global.stats.achieve[`extinct_${race}`].l >= 1))
                     && typeCheck 
                     && global.evolution.final === 100 && !global.race['evoFinalMenu']; 
@@ -6039,7 +6040,7 @@ function setScenario(scenario){
 
 export function BHStorageMulti(val){
     if (global.stats.achieve['blackhole']){
-        val *= 1 + global.stats.achieve.blackhole.l * 0.05;
+        val *= 1 + perkRank('blackhole') * 0.05;
     }
     return Math.round(val);
 }
@@ -6066,7 +6067,7 @@ export function storageMultipler(scale = 1, wiki = false){
         multiplier *= 1.5;
     }
     if (global.stats.achieve['blackhole']){
-        multiplier *= 1 + global.stats.achieve.blackhole.l * 0.05;
+        multiplier *= 1 + perkRank('blackhole') * 0.05;
     }
     multiplier *= global.tech['world_control'] ? 3 : 1;
     if (global.race['ascended']){
@@ -6958,8 +6959,8 @@ export function setPlanet(opt){
         let max = Math.floor(seededRandom(0,3));
         let top = 30;
         if (global.stats.achieve['whitehole']){
-            top += global.stats.achieve['whitehole'].l * 5;
-            max += global.stats.achieve['whitehole'].l;
+            top += perkRank('whitehole') * 5;
+            max += perkRank('whitehole');
         }
         if (biome === 'eden'){
             top += 5;
@@ -7383,7 +7384,7 @@ export function planetGeology(geology){
     if (Object.keys(geology).length > 0){
         let good = ``;
         let bad = ``;
-        let numShow = global.stats.achieve['miners_dream'] ? (global.stats.achieve['miners_dream'].l >= 4 ? global.stats.achieve['miners_dream'].l * 2 - 3 : global.stats.achieve['miners_dream'].l) : 0;
+        let numShow = global.stats.achieve['miners_dream'] ? (perkRank('miners_dream') >= 4 ? perkRank('miners_dream') * 2 - 3 : perkRank('miners_dream')) : 0;
         if (global.stats.achieve['lamentis'] && global.stats.achieve.lamentis.l >= 0){ numShow++; }
         for (let key in geology){
             if (key !== 0){
