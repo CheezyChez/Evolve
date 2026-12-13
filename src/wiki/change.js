@@ -3,6 +3,27 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `2.0.1`,
+        date: `12/12/2026`,
+        changes: [
+            `Challenge Expansion (fan fork). Big update, so the version jumps to 2.0.`,
+            `New challenges: Barren Soil, Red Tape, Age of Gloom, Cramped Quarters, The Gauntlet, Land Limit, Dark Ages, Doomsday, Total Collapse, Hell Siege and Eden's Gate. Each one is unlocked by a reset you have done before.`,
+            `Barren Soil, Red Tape and Cramped Quarters are completed mid-run by reaching a goal (150 citizens, 1,000,000 max Knowledge, 50 Sheds), which also lifts their penalty.`,
+            `The other challenges are completed by one specific reset only (higher resets no longer count).`,
+            `Land Limit: every building uses Land; each planet, moon and region has its own Land. Get more by buying it (20k Money, x1.1 each), from battles (Unified races start with the full battle bonus) and from the new Land Reclamation ARPA project (+20 Land each). Buildings can be demolished for a flat $100.`,
+            `New challenge genes: Slow Breeding, Weak Army, Tax Evasion, Dull Minds and Trial of the Gods, for up to 10 stars.`,
+            `New star levels: Platinum (6), Diamond (7), Mythic (8), Cosmic (9) and Divine (10).`,
+            `Trial of the Gods (Divine star): the hardest gene. It turns on every other gene, only Divine achievements count during the run, and it needs an Apotheosis in the current universe. You start with 500 max Knowledge.`,
+            `Achievements and perks for every new challenge. Perks and Mastery now count up to 10 stars, and stars above 5 count double for expansion perks.`,
+            `Infinite upgrades that use end-game resources: buyable forever, with a steep cost increase and a small bonus each.`,
+            `Reset rewards now keep growing past 5 stars: x1.7 at 6 stars up to x3.25 at 10 stars.`,
+            `Safety nets keep challenges possible once you have enough prestige: food penalties only cut the surplus, stacked penalties have limits, and penalties can't push a cost above your storage.`,
+            `Harder challenges need prestige (500 to 25,000 Plasmids and Anti-Plasmids combined) before the safety nets switch on. The challenge tooltip shows the requirement.`,
+            `Saves from older and newer versions import fine.`,
+            `Wiki: new Expansion Challenges section, and the reset calculator now goes up to 10 stars.`
+        ]
+    },
+    {
         version: `1.4.10`,
         date: `6/19/2026`,
         changes: [

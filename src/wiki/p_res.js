@@ -419,7 +419,7 @@ export function prestigeCalc(info,resource,extraType,resetType){
             <div class="calcInput" v-show="i.exotic.use"><span>${loc('wiki_calc_exotic')}</span> <b-numberinput :input="val('exotic')" min="0" v-model="i.exotic.val" :controls="false"></b-numberinput></div>
             <div class="calcInput" v-show="i.mana.use"><span>${loc('wiki_calc_mana')}</span> <b-numberinput :input="val('mana')" min="0" v-model="i.mana.val" :controls="false"></b-numberinput></div>
             <div class="calcInput" v-show="i.floor.use"><span>${loc('wiki_calc_floor')}</span> <b-numberinput :input="val('floor')" min="0" v-model="i.floor.val" :controls="false"></b-numberinput></div>
-            <div class="calcInput" v-show="i.genes.use"><span>${loc('wiki_calc_genes')}</span> <b-numberinput :input="val('genes')" min="0" max="4" v-model="i.genes.val" :controls="false"></b-numberinput></div>
+            <div class="calcInput" v-show="i.genes.use"><span>${loc('wiki_calc_genes')}</span> <b-numberinput :input="val('genes')" min="0" max="9" v-model="i.genes.val" :controls="false"></b-numberinput></div>
             <div class="calcInput" v-show="i.reset.use"><span>${loc('wiki_calc_prestige')}</span> <b-dropdown hoverable>
                 <button class="button is-primary" slot="trigger">
                     <span>{{ i.reset.val | resetLabel }}</span>

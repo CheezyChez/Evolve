@@ -1447,8 +1447,8 @@ export function challenge_multiplier(value,type,decimals,inputs){
     let challenge_level = inputs.genes;
     if (challenge_level === undefined){
         challenge_level = alevel() - 1;
-        if (challenge_level > 4){
-            challenge_level = 4;
+        if (challenge_level > 9){
+            challenge_level = 9;
         }
     }
     let universe = inputs.uni || global.race.universe;
@@ -1469,6 +1469,21 @@ export function challenge_multiplier(value,type,decimals,inputs){
             case 4:
                 value = value * 1.25;
                 break;
+            case 5:
+                value = value * 1.3;
+                break;
+            case 6:
+                value = value * 1.35;
+                break;
+            case 7:
+                value = value * 1.4;
+                break;
+            case 8:
+                value = value * 1.45;
+                break;
+            case 9:
+                value = value * 1.5;
+                break;
             default:
                 value = value * 1.05;
                 break;
@@ -1486,6 +1501,17 @@ export function challenge_multiplier(value,type,decimals,inputs){
             return +(value * 1.25).toFixed(decimals);
         case 4:
             return +(value * 1.45).toFixed(decimals);
+        // expansion: 6 to 10 stars keep raising the reward
+        case 5:
+            return +(value * 1.7).toFixed(decimals);
+        case 6:
+            return +(value * 2).toFixed(decimals);
+        case 7:
+            return +(value * 2.35).toFixed(decimals);
+        case 8:
+            return +(value * 2.75).toFixed(decimals);
+        case 9:
+            return +(value * 3.25).toFixed(decimals);
         default:
             return +(value).toFixed(decimals);
     }
@@ -3588,41 +3614,54 @@ export function expMod(kind){
         case 'tax': m *= 1 + infLevel('inf_treasury') * 0.02 + (perkLvl('land_limit') + perkLvl('gauntlet')) * 0.01; break;
         case 'growth': m *= 1 + infLevel('inf_fertility') * 0.03 + perkLvl('doomsday') * 0.02 + perkLvl('eden_gate') * 0.03; break;
     }
+    let p = 1;
     switch (kind){
         case 'food':
-            if (global.race['barren_soil']){ m *= 0.6; }
-            if (global.race['total_collapse']){ m *= 0.5; }
-            if (global.race['divine_trial']){ m *= 0.6; }
+            if (global.race['barren_soil']){ p *= 0.6; }
+            if (global.race['total_collapse']){ p *= 0.5; }
+            if (global.race['divine_trial']){ p *= 0.6; }
             break;
         case 'know':
-            if (global.race['red_tape']){ m *= 1.6; }
-            if (global.race['dark_ages']){ m *= 2.5; }
-            if (global.race['eden_gate']){ m *= 2; }
-            if (global.race['dull_minds']){ m *= 1.25; }
-            if (global.race['divine_trial']){ m *= 2; }
+            if (global.race['red_tape']){ p *= 1.6; }
+            if (global.race['dark_ages']){ p *= 2.5; }
+            if (global.race['eden_gate']){ p *= 2; }
+            if (global.race['dull_minds']){ p *= 1.25; }
+            if (global.race['divine_trial']){ p *= 2; }
             break;
         case 'storage':
-            if (global.race['cramped']){ m *= 0.6; }
-            if (global.race['dark_ages']){ m *= 0.75; }
-            if (global.race['total_collapse']){ m *= 0.6; }
-            if (global.race['divine_trial']){ m *= 0.5; }
+            if (global.race['cramped']){ p *= 0.6; }
+            if (global.race['dark_ages']){ p *= 0.75; }
+            if (global.race['total_collapse']){ p *= 0.6; }
+            if (global.race['divine_trial']){ p *= 0.5; }
             break;
         case 'army':
-            if (global.race['weak_army']){ m *= 0.75; }
-            if (global.race['hell_siege']){ m *= 0.6; }
-            if (global.race['divine_trial']){ m *= 0.7; }
+            if (global.race['weak_army']){ p *= 0.75; }
+            if (global.race['hell_siege']){ p *= 0.6; }
+            if (global.race['divine_trial']){ p *= 0.7; }
             break;
         case 'tax':
-            if (global.race['poor_taxes']){ m *= 0.7; }
-            if (global.race['total_collapse']){ m *= 0.6; }
-            if (global.race['divine_trial']){ m *= 0.6; }
+            if (global.race['poor_taxes']){ p *= 0.7; }
+            if (global.race['total_collapse']){ p *= 0.6; }
+            if (global.race['divine_trial']){ p *= 0.6; }
             break;
         case 'growth':
-            if (global.race['slow_growth']){ m *= 0.5; }
-            if (global.race['eden_gate']){ m *= 0.5; }
-            if (global.race['divine_trial']){ m *= 0.7; }
+            if (global.race['slow_growth']){ p *= 0.5; }
+            if (global.race['eden_gate']){ p *= 0.5; }
+            if (global.race['divine_trial']){ p *= 0.7; }
             break;
     }
+    // Floors keep stacked challenges possible (Trial of the Gods alone never reaches them)
+    let floor = { food: 0.35, storage: 0.3, army: 0.4, tax: 0.3, growth: 0.3 };
+    if (!expSafety()){
+        // not enough prestige: penalties stack in full
+    }
+    else if (kind === 'know'){
+        p = Math.min(p, 5);
+    }
+    else if (floor[kind]){
+        p = Math.max(p, floor[kind]);
+    }
+    m *= p;
     return m;
 }
 
@@ -3913,22 +3952,25 @@ export function trialUnseal(){
     calc_mastery(true);
 }
 
-// Safety net for the expansion penalties: Knowledge cost multipliers (Trial of the Gods, Dull Minds, Red Tape,
-// Dark Ages, Eden's Gate) never push a research above your current maximum Knowledge when its normal cost would fit.
-// You still have to fill Knowledge to the cap, so the penalty slows you down without walling you in.
+// Safety net for the expansion penalties: higher costs (Knowledge penalties, Trial of the Gods +50%) and lower
+// storage never make something unaffordable that would fit your storage without those penalties.
+// Such a cost becomes exactly your current maximum, so you still have to fill up: slower, never walled in.
 function knowledgeSafety(costs, c_action, offset, wiki){
-    if (!costs['Knowledge'] || wiki || !c_action.cost || !c_action.cost['Knowledge'] || expMod('know') <= 1){
+    let store = expMod('storage');
+    if (wiki || !c_action.cost || !expSafety() || (expMod('know') <= 1 && store >= 1 && !global.race['divine_trial'])){
         return costs;
     }
     let newCosts = {};
     Object.keys(costs).forEach(function(res){
-        if (res === 'Knowledge'){
+        let r = global.resource[res];
+        if (typeof c_action.cost[res] === 'function' && r && r.max > 0){
             newCosts[res] = function(){
                 let cost = costs[res](offset, wiki);
-                let cap = global.resource['Knowledge'] ? global.resource.Knowledge.max : 0;
+                let cap = global.resource[res].max;
                 if (cap > 0 && cost > cap){
-                    let base = c_action.cost['Knowledge'](offset, wiki);
-                    if (base <= cap){
+                    let base = c_action.cost[res](offset, wiki);
+                    let normalCap = res === 'Knowledge' ? cap : cap / Math.min(store, 1);
+                    if (typeof base === 'number' && base <= normalCap){
                         return cap;
                     }
                 }
@@ -3940,4 +3982,26 @@ function knowledgeSafety(costs, c_action, offset, wiki){
         }
     });
     return newCosts;
+}
+
+// Prestige needed before the expansion safety nets (cost cap, penalty limits, food surplus rule) help you.
+// Without enough prestige a hard challenge can be truly impossible; with it, it is always possible.
+export const expPrestigeReq = {
+    gauntlet: 500, land_limit: 1000, dark_ages: 1000, total_collapse: 2500, doomsday: 2500,
+    hell_siege: 5000, eden_gate: 10000, divine_trial: 25000
+};
+export function expPrestige(){
+    return Math.floor((global.prestige.Plasmid ? global.prestige.Plasmid.count : 0) + (global.prestige.AntiPlasmid ? global.prestige.AntiPlasmid.count : 0));
+}
+export function expPrestigeNeed(){
+    let need = 0;
+    Object.keys(expPrestigeReq).forEach(function(c){
+        if (global.race[c] || (c === 'gauntlet' && global.race['barren_soil'] && global.race['red_tape'] && global.race['gloom_age'] && global.race['cramped'])){
+            need = Math.max(need, expPrestigeReq[c]);
+        }
+    });
+    return need;
+}
+export function expSafety(){
+    return expPrestige() >= expPrestigeNeed();
 }

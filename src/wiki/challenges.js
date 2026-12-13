@@ -472,10 +472,10 @@ export function challengesPage(content){
     
     // Expansion Challenges
     {
-        let exp = infoBoxBuilder(mainContent,{ name: 'exp_intro', template: 'challenges', paragraphs: 3, h_level: 2 });
+        let exp = infoBoxBuilder(mainContent,{ name: 'exp_intro', template: 'challenges', paragraphs: 6, break: [4,5,6], h_level: 2 });
         sideMenu('add',`challenges-gameplay`,'exp_intro',loc('wiki_challenges_exp_intro'));
         {
-            let box = infoBoxBuilder(exp,{ name: 'exp_genes', template: 'challenges', paragraphs: 6, h_level: 2 });
+            let box = infoBoxBuilder(exp,{ name: 'exp_genes', template: 'challenges', paragraphs: 7, h_level: 2 });
             subSideMenu('add',`challenges-gameplay`,'exp_genes',loc('wiki_challenges_exp_genes'));
         }
         {

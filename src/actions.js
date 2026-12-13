@@ -1,6 +1,6 @@
 import { global, save, seededRandom, webWorker, keyMultiplier, keyMap, srSpeak, sizeApproximation, p_on, support_on, int_on, gal_on, spire_on, tmp_vars, setupStats, callback_queue } from './vars.js';
 import { loc } from './locale.js';
-import { landInfo, landWarMax, landRegionUnlocked, infLevel, isLandBuilding, landWeight, landSpaceRegion } from './functions.js';
+import { expPrestigeReq, expPrestige, landInfo, landWarMax, landRegionUnlocked, infLevel, isLandBuilding, landWeight, landSpaceRegion } from './functions.js';
 import { timeCheck, timeFormat, vBind, popover, clearPopper, flib, tagEvent, clearElement, costMultiplier, darkEffect, genCivName, powerModifier, powerCostMod, calcPrestige, adjustCosts, modRes, messageQueue, buildQueue, format_emblem, shrineBonusActive, calc_mastery, calcPillar, calcGenomeScore, getShrineBonus, eventActive, easterEgg, getHalloween, trickOrTreat, deepClone, hoovedRename, get_qlevel } from './functions.js';
 import { unlockAchieve, challengeIcon, alevel, universeAffix, checkAdept } from './achieve.js';
 import { races, traits, genus_def, neg_roll_traits, randomMinorTrait, cleanAddTrait, combineTraits, biomes, planetTraits, setJType, altRace, setTraitRank, setImitation, shapeShift, basicRace, fathomCheck, traitCostMod, renderSupernatural, blubberFill, traitRank } from './races.js';
@@ -5632,6 +5632,18 @@ export function drawEvolution(){
 }
 
 function challengeEffect(c){
+    let text = challengeEffectBase(c);
+    if (expPrestigeReq[c] && c !== 'land_limit'){
+        let have = expPrestige();
+        let need = expPrestigeReq[c];
+        text = `<div>${text}</div>` + (have >= need
+            ? `<div class="has-text-caution">${loc('evo_challenge_prestige_ok',[need])}</div>`
+            : `<div class="has-text-danger">${loc('evo_challenge_prestige_warn',[need, have])}</div>`);
+    }
+    return text;
+}
+
+function challengeEffectBase(c){
     switch (c){
         case 'nerfed':
             let nVal = global.race.universe === 'antimatter' ? [`20%`,`50%`,`50%`,`33%`] : [`50%`,`20%`,`50%`,`33%`];
@@ -5640,10 +5652,10 @@ function challengeEffect(c){
             return loc(`evo_challenge_${c}_effect`,[1,2]);
         case 'land_limit':
         {
-            let prestige = global.race.universe === 'antimatter' ? global.prestige.AntiPlasmid.count : global.prestige.Plasmid.count;
-            let need = 1000;
-            if (prestige < need || global.race['no_plasmid']){
-                return `<div>${loc('evo_challenge_land_limit_effect')}</div><div class="has-text-danger">${loc('evo_challenge_land_limit_warn',[need, global.race.universe === 'antimatter' ? loc('resource_AntiPlasmid_plural_name') : loc('resource_Plasmid_plural_name'), prestige])}</div>`;
+            let prestige = expPrestige();
+            let need = expPrestigeReq.land_limit;
+            if (prestige < need){
+                return `<div>${loc('evo_challenge_land_limit_effect')}</div><div class="has-text-danger">${loc('evo_challenge_land_limit_warn',[need, loc('resource_Plasmid_plural_name'), prestige])}</div>`;
             }
             return `<div>${loc('evo_challenge_land_limit_effect')}</div><div class="has-text-caution">${loc('evo_challenge_land_limit_ok')}</div>`;
         }

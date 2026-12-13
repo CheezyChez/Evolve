@@ -22,7 +22,7 @@ import { index, mainVue, initTabs, loadTab } from './index.js';
 import { setWeather, seasonDesc, astrologySign, astroVal } from './seasons.js';
 import { getTopChange } from './wiki/change.js';
 import { enableDebug, updateDebugData } from './debug.js';
-import { expMod, infLevel, perkLvl, trialSeal } from './functions.js';
+import { expMod, infLevel, perkLvl, trialSeal, expSafety } from './functions.js';
 trialSeal();
 
 {
@@ -3813,7 +3813,14 @@ function fastLoop(){
             }
             if (expMod('food') !== 1){
                 breakdown.p['Food'][`${loc('evo_challenge_food_penalty')}`] = `${Math.round((expMod('food') - 1) * 100)}%`;
-                generated *= expMod('food');
+                let fneed = consume + ravenous;
+                if (expMod('food') > 1 || generated <= fneed || !expSafety()){
+                    generated *= expMod('food') > 1 || !expSafety() ? expMod('food') : 1;
+                }
+                else {
+                    // penalties only cut the surplus above what your people eat, so a challenge can never starve you
+                    generated = fneed + (generated - fneed) * expMod('food');
+                }
             }
 
             let delta = generated - consume - ravenous - tourism - spaceport - starport - starbase - space_station - space_marines - embassy - zoo - restaurant;

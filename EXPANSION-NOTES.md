@@ -89,3 +89,11 @@ Only resets every run can reach are used (Vacuum Collapse, Terraform and the Tru
 ## Keeping challenges possible
 - Trial of the Gods starts with at least 500 maximum Knowledge.
 - Knowledge safety net: when Knowledge penalties push a research above your current maximum Knowledge but its normal cost fits, it costs exactly your maximum instead (you still have to fill up).
+- Food penalties only reduce the surplus above what your population eats (never starvation).
+- Stacked penalty limits: storage x0.3, food x0.35, army x0.4, taxes x0.3, growth x0.3, Knowledge costs x5.
+- The cost safety net covers every capped resource: if penalties (higher costs or lower storage) push a cost above your current maximum but it would fit without them, it costs exactly your maximum.
+
+## Version 2.0.1
+- Version is now 2.0.1 (in-game changelog lists everything).
+- Prestige requirements (Plasmids + Anti-Plasmids owned): Gauntlet 500, Land Limit 1,000, Dark Ages 1,000, Total Collapse 2,500, Doomsday 2,500, Hell Siege 5,000, Eden's Gate 10,000, Trial of the Gods 25,000. Below the requirement the safety nets are off (food surplus rule, penalty limits, cost cap), so the challenge can be impossible.
+- Reset reward multiplier (challenge_multiplier) extended past 5 stars: x1.7, x2, x2.35, x2.75, x3.25 (heavy universe bonus up to x1.5).
