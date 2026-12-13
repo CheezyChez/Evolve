@@ -1388,14 +1388,12 @@ function expansionChallengeCheck(type){
     }
     let tier = expansionResetTier[type] || 0;
     let done = {
-        barren_soil: tier >= 1,
-        red_tape: tier >= 2,
-        cramped: tier >= 2,
-        gloom_age: tier >= 3,
+        // barren_soil, red_tape and cramped are completed mid-run by reaching a goal (see expansionGoals in main.js)
+        gloom_age: type === 'blackhole',
         land_limit: type === 'bioseed',
-        dark_ages: tier >= 3,
-        doomsday: tier >= 4 && global.stats.days <= 2000,
-        total_collapse: tier >= 4,
+        dark_ages: type === 'blackhole',
+        doomsday: type === 'ascend' && global.stats.days <= 2000,
+        total_collapse: type === 'ascend',
         hell_siege: type === 'descension',
         eden_gate: type === 'apotheosis'
     };
@@ -1404,7 +1402,8 @@ function expansionChallengeCheck(type){
             unlockAchieve(c);
         }
     });
-    if (tier >= 2 && global.race['barren_soil'] && global.race['red_tape'] && global.race['gloom_age'] && global.race['cramped']){
+    let had = function(c){ return global.race[c] || global.race[`exp_done_${c}`]; };
+    if (type === 'bioseed' && had('barren_soil') && had('red_tape') && had('gloom_age') && had('cramped')){
         unlockAchieve('gauntlet');
     }
 }

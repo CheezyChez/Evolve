@@ -71,3 +71,21 @@ Fertility Matrix (+3% pop growth), Soul Resonator (+1% max morale).
 
 ## Rebuilding after code changes
 Source is in `src/`. Build with esbuild 0.25 (`node buildEvolve.js` with esbuild installed).
+
+
+## Completion rules (updated)
+Goal-based (completed mid-run, no reset; the penalty is lifted once the goal is reached):
+- Barren Soil: have 150 citizens at once.
+- Red Tape: reach 1,000,000 maximum Knowledge.
+- Cramped Quarters: build 50 Sheds.
+
+Single reset only (a higher reset no longer counts):
+- Age of Gloom, Dark Ages: Black Hole.
+- Land Limit, The Gauntlet: Bioseed (Gauntlet still counts challenges finished mid-run by their goal).
+- Total Collapse: Ascension. Doomsday: Ascension within 2,000 days.
+- Hell Siege: Demonic Infusion. Eden's Gate: Apotheosis.
+Only resets every run can reach are used (Vacuum Collapse, Terraform and the True Path endings are not).
+
+## Keeping challenges possible
+- Trial of the Gods starts with at least 500 maximum Knowledge.
+- Knowledge safety net: when Knowledge penalties push a research above your current maximum Knowledge but its normal cost fits, it costs exactly your maximum instead (you still have to fill up).

@@ -1785,6 +1785,7 @@ export function adjustCosts(c_action, offset, wiki){
     costs = lMatAdjust(costs, c_action, offset, wiki);
     costs = nexusAdjust(costs, c_action, offset, wiki);
     costs = craftAdjust(costs, offset, wiki);
+    costs = knowledgeSafety(costs, c_action, offset, wiki);
     return landAdjust(costs, c_action, wiki);
 }
 
@@ -3910,4 +3911,33 @@ export function trialUnseal(){
     });
     delete global.stats['achieve_sealed'];
     calc_mastery(true);
+}
+
+// Safety net for the expansion penalties: Knowledge cost multipliers (Trial of the Gods, Dull Minds, Red Tape,
+// Dark Ages, Eden's Gate) never push a research above your current maximum Knowledge when its normal cost would fit.
+// You still have to fill Knowledge to the cap, so the penalty slows you down without walling you in.
+function knowledgeSafety(costs, c_action, offset, wiki){
+    if (!costs['Knowledge'] || wiki || !c_action.cost || !c_action.cost['Knowledge'] || expMod('know') <= 1){
+        return costs;
+    }
+    let newCosts = {};
+    Object.keys(costs).forEach(function(res){
+        if (res === 'Knowledge'){
+            newCosts[res] = function(){
+                let cost = costs[res](offset, wiki);
+                let cap = global.resource['Knowledge'] ? global.resource.Knowledge.max : 0;
+                if (cap > 0 && cost > cap){
+                    let base = c_action.cost['Knowledge'](offset, wiki);
+                    if (base <= cap){
+                        return cap;
+                    }
+                }
+                return cost;
+            };
+        }
+        else {
+            newCosts[res] = costs[res];
+        }
+    });
+    return newCosts;
 }

@@ -3232,6 +3232,7 @@ function fastLoop(){
         }
 
         trialSeal();
+        expansionGoals();
         if (global.race['gloom_age']){
             moraleCap -= 20;
             morale -= 10;
@@ -8220,7 +8221,7 @@ function midLoop(){
             Mana: 0,
             Energy: 100,
             Sus: 100,
-            Knowledge: global.stats.achieve['extinct_junker'] && global.stats.achieve['extinct_junker'].l >= 1 ? 1000 : 100,
+            Knowledge: Math.max(global.stats.achieve['extinct_junker'] && global.stats.achieve['extinct_junker'].l >= 1 ? 1000 : 100, global.race['divine_trial'] ? 500 : 0),
             Omniscience: 0,
             Zen: 0,
             Food: 1000,
@@ -13020,4 +13021,25 @@ popover('versionLog',getTopChange(changeLog),{ wide: true });
 
 if (global.race['start_cataclysm']){
     start_cataclysm();
+}
+
+// Expansion challenges that are completed mid-run by reaching a goal instead of a reset.
+// Reaching the goal awards the achievement and lifts that challenge's penalty for the rest of the run.
+function expansionGoals(){
+    if (!global.race || !global.race.species || global.race.species === 'protoplasm' || !global.resource){
+        return;
+    }
+    let goals = {
+        barren_soil: function(){ return global.resource[global.race.species] && global.resource[global.race.species].amount >= 150; },
+        cramped: function(){ return global.city['shed'] && global.city.shed.count >= 50; },
+        red_tape: function(){ return global.resource['Knowledge'] && global.resource.Knowledge.max >= 1000000; }
+    };
+    Object.keys(goals).forEach(function(c){
+        if (global.race[c] && goals[c]()){
+            unlockAchieve(c);
+            delete global.race[c];
+            global.race[`exp_done_${c}`] = 1;
+            messageQueue(loc('exp_goal_complete',[loc(`achieve_${c}_name`)]), 'success', false, ['progress','achievements']);
+        }
+    });
 }
