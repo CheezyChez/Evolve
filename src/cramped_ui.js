@@ -26,12 +26,17 @@ function panel(){
     let p = $('#crampedPanel');
     if (!p.length){
         p = $('<div id="crampedPanel" class="cramped-panel"></div>');
-        if ($('#city').length){
-            p.insertAfter('#city');
+    }
+    // The City tab is the b-tab-item with id "city"; drawCity() appends the
+    // district lists there, so the board belongs inside the same element.
+    let host = $('#city');
+    if (host.length){
+        if (!$.contains(host[0], p[0])){
+            p.appendTo(host);
         }
-        else {
-            p.appendTo('#cityArea, #main, body');
-        }
+    }
+    else if (!p.parent().length){
+        p.appendTo('body');
     }
     return p;
 }

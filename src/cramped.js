@@ -441,6 +441,11 @@ export function completionMet(){
     });
 }
 
+// The grid goal: 50 placed buildings, all fully serviced.
+export function goalMet(){
+    return gridState().done;
+}
+
 // Called once per game day.
 export function crampedTick(){
     if (!crampedActive()){

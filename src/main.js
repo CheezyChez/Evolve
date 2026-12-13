@@ -1,6 +1,6 @@
 import { global, save, seededRandom, webWorker, intervals, keyMap, atrack, resizeGame, breakdown, sizeApproximation, keyMultiplier, power_generated, p_on, support_on, int_on, gal_on, spire_on, set_qlevel, quantum_level, callback_queue, active_rituals } from './vars.js';
 import { loc } from './locale.js';
-import { productionMult as crqProduction, moralePenalty as crqMorale, crampedTick } from './cramped.js';
+import { productionMult as crqProduction, moralePenalty as crqMorale, crampedTick, goalMet as crqGoal } from './cramped.js';
 import { unlockAchieve, checkAchievements, drawAchieve, alevel, universeAffix, challengeIcon, unlockFeat, checkAdept } from './achieve.js';
 import { gameLoop, vBind, popover, clearPopper, flib, tagEvent, timeCheck, arpaTimeCheck, timeFormat, powerModifier, resetResBuffer, modRes, initMessageQueue, messageQueue, calc_mastery, calcPillar, darkEffect, calcQueueMax, calcRQueueMax, buildQueue, shrineBonusActive, getShrineBonus, eventActive, easterEggBind, trickOrTreatBind, powerGrid, deepClone, addATime, exceededATimeThreshold, loopTimers, calcQuantumLevel, drawPet } from './functions.js';
 import { races, traits, racialTrait, orbitLength, servantTrait, randomMinorTrait, biomes, planetTraits, shapeShift, fathomCheck, blubberFill, cleanRemoveTrait } from './races.js';
@@ -13053,7 +13053,7 @@ function expansionGoals(){
     }
     let goals = {
         barren_soil: function(){ return global.resource[global.race.species] && global.resource[global.race.species].amount >= 150; },
-        cramped: function(){ return global.city['shed'] && global.city.shed.count >= 50; },
+        cramped: function(){ return crqGoal(); },
         red_tape: function(){ return global.resource['Knowledge'] && global.resource.Knowledge.max >= 1000000; }
     };
     Object.keys(goals).forEach(function(c){
