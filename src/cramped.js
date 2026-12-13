@@ -90,6 +90,17 @@ export function gridState(){
         global.race['cramped_grid'] = { plots: 1, plot: 0, built: [], dust: [], conn: 0, done: false, day: 0, id: 1 };
     }
     let st = global.race.cramped_grid;
+    // The city that already stands when the challenge begins does not need to
+    // be placed again: snapshot it as the starting point.
+    if (!st.base || typeof st.base !== 'object'){
+        st.base = {};
+        Object.keys(global.city || {}).forEach(function(k){
+            let c = global.city[k];
+            if (c && typeof c.count === 'number'){
+                st.base[k] = c.count;
+            }
+        });
+    }
     if (!Array.isArray(st.built)){ st.built = []; }
     if (!Array.isArray(st.dust)){ st.dust = []; }
     if (typeof st.plots !== 'number' || st.plots < 1){ st.plots = 1; }
@@ -448,7 +459,8 @@ export function placedCountOf(key){
 // Buildings bought from the normal list that still need a tile.
 export function unplacedCountOf(key){
     let have = global.city && global.city[key] && typeof global.city[key].count === 'number' ? global.city[key].count : 0;
-    return Math.max(0, have - placedCountOf(key));
+    let base = gridState().base && typeof gridState().base[key] === 'number' ? gridState().base[key] : 0;
+    return Math.max(0, have - base - placedCountOf(key));
 }
 
 export function firstUnplaced(){

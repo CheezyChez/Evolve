@@ -268,7 +268,7 @@ function spaceHtml(){
     return `<div class="crq-space" style="margin-top:8px">${html}</div>`;
 }
 
-export function drawCramped(){
+function drawBoard(){
     sidebarEntry();
     let p = panel();
     if (!crampedActive()){
@@ -327,6 +327,20 @@ export function drawCramped(){
         </div>
     `);
     bind();
+}
+
+// A drawing error must never leave the board silently closed: report it in
+// the message log and let the next attempt try again.
+export function drawCramped(){
+    try {
+        drawBoard();
+    }
+    catch (e){
+        boardOpen = false;
+        pending = false;
+        try { $('#crampedPanel').hide(); } catch (e2){}
+        try { messageQueue(loc('grid_draw_error',[e && e.message ? e.message : String(e)]), 'danger', false, ['major_events']); } catch (e3){}
+    }
 }
 
 function bind(){
@@ -520,9 +534,36 @@ export function stackSelected(){
     return true;
 }
 
-// The game has no purchase hook we can use without an import cycle, so a short
-// interval notices a building that waits for a tile and opens the board for
-// placement right away. It also keeps the sidebar line up to date.
+// Buying a city building goes through its action; wrap each one so the board
+// opens the moment that purchase lands, without waiting for a timer.
+function hookActions(){
+    if (!actions || !actions.city){
+        return;
+    }
+    Object.keys(actions.city).forEach(function(key){
+        let act = actions.city[key];
+        if (!act || typeof act.action !== 'function' || act.__crqHooked){
+            return;
+        }
+        let orig = act.action;
+        act.action = function(args){
+            let room = global.city && global.city[key] ? (global.city[key].count || 0) : 0;
+            let out = orig.call(this, args);
+            let now = global.city && global.city[key] ? (global.city[key].count || 0) : 0;
+            if (crampedActive() && now > room){
+                openCramped(key);
+            }
+            return out;
+        };
+        act.__crqHooked = true;
+    });
+}
+
+hookActions();
+setInterval(hookActions, 3000);
+
+// The interval also catches purchases made by other paths and keeps the
+// sidebar line up to date.
 setInterval(function(){
     if (!crampedActive()){
         return;

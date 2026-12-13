@@ -11865,6 +11865,7 @@
   "grid_site": "Site: Land %0 / %1 · tiles %2 / %3",
   "grid_land_row": "Land %0 / %1",
   "grid_sidebar": "%0/%1 · %2% coverage",
+  "grid_draw_error": "Cramped Quarters could not draw the board: %0",
   "grid_place_unplaced": "%0 to place",
   "grid_plot_named": "%0 %1/%2",
   "grid_liveability": "Liveability %0 (%1)",
