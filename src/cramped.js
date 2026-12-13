@@ -441,6 +441,30 @@ export function completionMet(){
     });
 }
 
+export function placedCountOf(key){
+    return gridState().built.filter(function(e){ return e.key === key; }).length;
+}
+
+// Buildings bought from the normal list that still need a tile.
+export function unplacedCountOf(key){
+    let have = global.city && global.city[key] && typeof global.city[key].count === 'number' ? global.city[key].count : 0;
+    return Math.max(0, have - placedCountOf(key));
+}
+
+export function firstUnplaced(){
+    let keys = Object.keys(global.city || {});
+    for (let i = 0; i < keys.length; i++){
+        let k = keys[i];
+        if (!global.city[k] || typeof global.city[k].count !== 'number' || global.city[k].count <= 0){
+            continue;
+        }
+        if (needsGrid(k) && unplacedCountOf(k) > 0){
+            return k;
+        }
+    }
+    return false;
+}
+
 // The grid goal: 50 placed buildings, all fully serviced.
 export function goalMet(){
     return gridState().done;

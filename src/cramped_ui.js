@@ -1,10 +1,10 @@
 import { global } from './vars.js';
 import { loc } from './locale.js';
-import { actions, checkCityRequirements, payCosts, checkAffordable } from './actions.js';
+import { actions, checkCityRequirements, payCosts, checkAffordable, drawCity } from './actions.js';
 import { messageQueue, landInfo, adjustCosts } from './functions.js';
 import { incrementStruct } from './space.js';
 import {
-    crampedActive, gridState, plotIndex, setPlot, buyPlotCost, buyPlot, isUtility, needsGrid,
+    crampedActive, gridState, plotIndex, setPlot, buyPlotCost, buyPlot, isUtility, needsGrid, firstUnplaced,
     footprint, footprintArea, entriesAt, entryById, buildings, usedCells, canPlace, addEntry,
     removeEntry, addDust, roadOk, powerOk, waterOk, efficiency, unserviced, coverage, storageTiles,
     unhappy, productionMult, storageMult, moralePenalty, houseCount, connectionCap, knowledgeBonus,
@@ -21,24 +21,57 @@ import {
 
 let pending = false;
 let selected = false;
+let boardOpen = false;
 
 function panel(){
     let p = $('#crampedPanel');
     if (!p.length){
-        p = $('<div id="crampedPanel" class="cramped-panel"></div>');
-    }
-    // The City tab is the b-tab-item with id "city"; drawCity() appends the
-    // district lists there, so the board belongs inside the same element.
-    let host = $('#city');
-    if (host.length){
-        if (!$.contains(host[0], p[0])){
-            p.appendTo(host);
-        }
-    }
-    else if (!p.parent().length){
-        p.appendTo('body');
+        p = $('<div id="crampedPanel" class="cramped-panel"></div>')
+            .css({
+                position: 'fixed', top: '6%', left: '50%', transform: 'translateX(-50%)',
+                width: 'min(1080px, 94vw)', maxHeight: '86vh', overflow: 'auto',
+                background: '#1b1b22', border: '1px solid #4a4a5a', borderRadius: '8px',
+                padding: '10px 12px', zIndex: 3000, boxShadow: '0 12px 48px #000'
+            })
+            .appendTo('body');
     }
     return p;
+}
+
+// A line in the resource sidebar: always there while the challenge runs, and
+// the way back to the board at any time.
+function sidebarEntry(){
+    let host = $('#resources');
+    if (!host.length){
+        return;
+    }
+    let box = $('#gridResource');
+    if (!box.length){
+        box = $('<div id="gridResource" class="gridResource" role="button" tabindex="0"></div>')
+            .css({ cursor: 'pointer', padding: '2px 4px' })
+            .on('click', function(){ openCramped(false); })
+            .appendTo(host);
+    }
+    box.html(`<span class="has-text-warning">${loc('grid_title')}</span> <span style="color:#b9b9c9">${loc('grid_sidebar',[buildings().length, GOAL_BUILDINGS, Math.round(coverage() * 100)])}</span>`);
+}
+
+export function openCramped(key){
+    if (!crampedActive()){
+        return;
+    }
+    boardOpen = true;
+    if (key){
+        pending = { key: key, utility: false, paid: true };
+        messageQueue(loc('grid_pick_cell',[titleOf(key)]), 'info', false, ['progress']);
+    }
+    drawCramped();
+}
+
+export function closeCramped(){
+    boardOpen = false;
+    pending = false;
+    selected = false;
+    $('#crampedPanel').hide();
 }
 
 function titleOf(key){
@@ -236,9 +269,14 @@ function spaceHtml(){
 }
 
 export function drawCramped(){
+    sidebarEntry();
     let p = panel();
     if (!crampedActive()){
         p.empty();
+        p.hide();
+        return;
+    }
+    if (!boardOpen && !pending){
         p.hide();
         return;
     }
@@ -257,7 +295,7 @@ export function drawCramped(){
     p.html(`
         <div class="crq-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
             <h3 class="name has-text-warning" style="margin:0">${loc('grid_title')}</h3>
-            <div>${plots.join('')}</div>
+            <div>${plots.join('')} <button class="crq-close" style="margin-left:6px;padding:0 8px;background:#40262a;color:#fff;border:1px solid #55555f;border-radius:4px;cursor:pointer">✕</button></div>
         </div>
         <div class="crq-status" style="font-size:12px;margin-bottom:6px">
             ${loc('grid_status',[buildings().length, GOAL_BUILDINGS, Math.round(coverage() * 100), storageTiles(), Math.round(storageMult() * 100), unh.cap])}
@@ -324,6 +362,9 @@ function bind(){
     p.find('.crq-demolish').off('click').on('click', function(){
         demolishSelected();
     });
+    p.find('.crq-close').off('click').on('click', function(){
+        closeCramped();
+    });
     p.find('.crq-stack').off('click').on('click', function(){
         stackSelected();
     });
@@ -366,7 +407,9 @@ function build(pendingItem, plot, x, y){
         addEntry(key, plot, x, y, 0, true);
         messageQueue(loc('grid_placed',[titleOf(key)]), 'info', false, ['progress']);
         pending = false;
+        boardOpen = false;
         drawCramped();
+        drawCity();
         return true;
     }
     if (pendingItem.utility){
@@ -476,3 +519,19 @@ export function stackSelected(){
     drawCramped();
     return true;
 }
+
+// The game has no purchase hook we can use without an import cycle, so a short
+// interval notices a building that waits for a tile and opens the board for
+// placement right away. It also keeps the sidebar line up to date.
+setInterval(function(){
+    if (!crampedActive()){
+        return;
+    }
+    sidebarEntry();
+    if (!boardOpen && !pending){
+        let key = firstUnplaced();
+        if (key){
+            openCramped(key);
+        }
+    }
+}, 1200);
