@@ -1,0 +1,73 @@
+# Evolve – Challenge Expansion (modified copy)
+
+The original game is untouched in `Evolve-master`. Everything here is a copy with additions.
+
+## How to play
+Double-click **Play Evolve Challenges.command** (needs internet for the game's libraries).
+Saves are separate from the online game. To bring your progress over: online game →
+Settings → Export (base64 code) → here: Settings → Import. Export works the same way,
+and new challenge/achievement data is included in the code.
+
+## New challenges (Evolution stage, after challenge genes are unlocked)
+| Challenge | Effect | Unlocked by | Completed by |
+|---|---|---|---|
+| Barren Soil | Food -40% | always | any reset (MAD+) |
+| Red Tape | Knowledge costs x1.6 | always | Bioseed or higher |
+| Cramped Quarters | Storage -40% | always | Bioseed or higher |
+| Age of Gloom | Morale -10, morale cap -20 | first Bioseed | Black Hole or higher |
+| Land Limit | Buildings use Land (see below) | Bioseed in Micro universe | Bioseed |
+| Dark Ages (hard) | Knowledge x2.5, storage -25% | first Black Hole | Black Hole or higher |
+| Doomsday Clock (hard) | Must finish within 2,000 days | first Ascension | Ascension or higher within 2,000 days |
+| Total Collapse (hard) | Food -50%, storage -40%, taxes -40% | first Ascension | Ascension or higher |
+| Hell's Siege (hard) | Army -40%, morale -15 | first Ascension | Demonic Infusion |
+| Eden's Gate (very hard) | Knowledge x2, pop growth -50% | first Demonic Infusion | Apotheosis |
+| The Gauntlet (achievement) | Barren Soil + Red Tape + Gloom + Cramped together | – | Bioseed or higher |
+
+### Land Limit
+- Every building uses Land based on what it is. Farms, quarries, lumber yards, freight yards,
+  container ports, factories, universities and stadiums take 3. Most workplaces, military buildings
+  and bigger homes take 2. Huts, sheds, libraries, temples, banks, wells and other small buildings take 1.
+  Apartments take only 2 because they're dense housing.
+- Takes no Land: actions (gathering, crafting horseshoes), event structures, wish-granted wonders,
+  ships/drones/vehicles, swarm satellites, and multi-part mega projects (World Collider, Mass Relay,
+  AI Super Core, terraformer, Jump Gate, etc.).
+- Homeworld Land depends on biome, orbit length and planet traits. Buy +8 Land at a time
+  (City -> Purchase Land): 20,000 Money, x1.1 more each purchase. Or win it in battle (up to 500;
+  2/4/7/11/16 Land per victory by tactic, occupying a rival gives 60). Races with **Unified** start with all 500.
+- **Land Reclamation** ARPA project (Physics tab, only during this challenge): +20 homeworld Land per
+  completion. Costs $2M, 600k Stone, 250k Cement, 200k Iron, 150k Steel, x1.08 per completion (like Railway).
+- **Demolition Mode** (City tab toggle): while ON, clicking a building in the city or space tears one
+  down for a flat $100, no resources back. Smelters, factories, foundries, freight yards, container
+  ports, garages and the banquet hall can't be demolished (their assignments would break).
+- The challenge button shows a red warning if you have fewer than 1,000 Plasmids (or Anti-Plasmids),
+  or if the No Plasmids gene is on.
+- Every place in the solar system (orbit, moon, red planet, hell planet, sun, gas giant, gas moon,
+  belt, dwarf planet, and the outer True Path worlds) has its own Land based on its size (60 + 200 x size natural, up to
+  300 + 2400 x size more to claim), and a "Claim Land" button: +5 Land, 20,000 Money, x1.1 more each claim, up to that place's limit.
+- Interstellar and beyond are not limited.
+
+## New challenge genes (10 DNA toggles) and 9 star levels
+Slow Breeding (pop growth -50%), Weak Army (army -25%), Tax Evasion (taxes -30%), Dull Minds (Knowledge costs +25%), **Trial of the Gods** (unlocked by an Apotheosis in the current universe -- any universe also counts for standard; the Divine-star gene and the hardest gene in the game; turning it on switches on every other gene, and turning any of them off ends the Trial; only Divine (10-star) achievements count -- all other perks and Mastery are off, so the first Trial has no perks; other achievements are hidden during the run and return at the next reset; all build costs +50%, Knowledge x2, storage -50%, food -40%, taxes -40%, army -30%, pop growth -30%, max morale -25).
+Each adds a star level, like the original genes: up to **10 stars** (Basic, Plain, Bronze, Silver, Gold,
+Platinum, Diamond, Mythic, Cosmic, **Divine**), with new star colors for 6-10.
+- Stars 6-10 count toward Mastery (the original counted at most 5 per achievement).
+- Original perks scale with star level, so they also grow at 6-10 stars.
+- The Plasmid cap on resets, Pillars and Blood Stones still count at most 5 stars (those systems break or get absurd above 5).
+
+## Perks for the new achievements (per star; stars above 5 count double, so 10 stars = 15x)
+Dust Bowl +1% food, Paperwork Complete -1% Knowledge costs, Tetris Master +1% storage, Silver Lining +1 max morale,
+Manifest Destiny +1% taxes, The Gauntlet +1% food/storage/taxes, Renaissance -2% Knowledge costs,
+Beat the Clock +2% pop growth, From the Ashes +2% storage, Hell Walker +3% army, Gatekeeper +3% pop growth and +1 max morale.
+
+## Wiki
+wiki.html -> Gameplay -> Challenges -> "Expansion Challenges" section. Perks, the Land Reclamation project and
+the new buildings also appear on their normal wiki pages.
+
+## Infinite upgrades (main game, City tab → Science)
+Appear once you have the resources. Each level costs 60% more. Reset with your civilization.
+Quantum Storage Lattice (+1% storage), Hyperspace Granary (+2% food), Galactic Treasury (+2% taxes),
+Archive of Ages (-1% Knowledge costs, multiplicative), Eternal War Forge (+2% army),
+Fertility Matrix (+3% pop growth), Soul Resonator (+1% max morale).
+
+## Rebuilding after code changes
+Source is in `src/`. Build with esbuild 0.25 (`node buildEvolve.js` with esbuild installed).
