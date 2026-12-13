@@ -13,6 +13,7 @@ import { defineGovernor, govActive } from './governor.js';
 import { ascend, terraform, apotheosis } from './resets.js';
 import { loadTab } from './index.js';
 import { loc } from './locale.js';
+import { crampedActive, isShip, dockFull, dockCap, dockRegionOf } from './cramped.js';
 
 const spaceProjects = {
     spc_home: {
@@ -6708,6 +6709,10 @@ export function incrementStruct(c_action,sector){
     }
     if (!sector){
         sector = 'space';
+    }
+    if (sector === 'space' && crampedActive() && isShip(struct) && dockFull(struct)){
+        messageQueue(loc('grid_dock_full',[loc(`space_${dockRegionOf(struct).replace('spc_','')}_info_name`), dockCap(dockRegionOf(struct))]),'danger',false,['progress']);
+        return;
     }
     if (!global[sector][struct]){
         global[sector][struct] = typeof c_action === 'object' ? c_action.struct().d : structDefinitions[struct];

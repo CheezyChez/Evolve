@@ -1,5 +1,6 @@
 import { global, save, seededRandom, webWorker, intervals, keyMap, atrack, resizeGame, breakdown, sizeApproximation, keyMultiplier, power_generated, p_on, support_on, int_on, gal_on, spire_on, set_qlevel, quantum_level, callback_queue, active_rituals } from './vars.js';
 import { loc } from './locale.js';
+import { productionMult as crqProduction, moralePenalty as crqMorale, crampedTick } from './cramped.js';
 import { unlockAchieve, checkAchievements, drawAchieve, alevel, universeAffix, challengeIcon, unlockFeat, checkAdept } from './achieve.js';
 import { gameLoop, vBind, popover, clearPopper, flib, tagEvent, timeCheck, arpaTimeCheck, timeFormat, powerModifier, resetResBuffer, modRes, initMessageQueue, messageQueue, calc_mastery, calcPillar, darkEffect, calcQueueMax, calcRQueueMax, buildQueue, shrineBonusActive, getShrineBonus, eventActive, easterEggBind, trickOrTreatBind, powerGrid, deepClone, addATime, exceededATimeThreshold, loopTimers, calcQuantumLevel, drawPet } from './functions.js';
 import { races, traits, racialTrait, orbitLength, servantTrait, randomMinorTrait, biomes, planetTraits, shapeShift, fathomCheck, blubberFill, cleanRemoveTrait } from './races.js';
@@ -1200,6 +1201,12 @@ function fastLoop(){
         let entropy = global.tech.syphon / 8;
         breakdown.p['Global'][loc('arpa_syphon_damage')] = `-${entropy}%`;
         global_multiplier *= 1 - (entropy / 100);
+    }
+
+    let crqProd = crqProduction();
+    if (crqProd !== 1){
+        breakdown.p['Global'][loc('grid_coverage_breakdown',[+(crqProd * 100).toFixed(1)])] = `${+((crqProd - 1) * 100).toFixed(2)}%`;
+        global_multiplier *= crqProd;
     }
 
     let resList = [
@@ -3204,6 +3211,11 @@ function fastLoop(){
             mBaseCap += workerScale(global.civic.entertainer.workers,'entertainer') * mcapval;
         }
         moraleCap = mBaseCap;
+
+        let crqCap = crqMorale();
+        if (crqCap > 0){
+            moraleCap = Math.max(25, moraleCap - crqCap);
+        }
 
         if (global.tech['monuments']){
             let gasVal = govActive('gaslighter',2);
@@ -11813,6 +11825,9 @@ function longLoop(){
             // Time
             global.city.calendar.day++;
             global.stats.days++;
+            if (crampedTick()){
+                messageQueue(loc('grid_done'), 'success', false, ['progress','achievements']);
+            }
             if (global.city.calendar.day > orbitLength()){
                 global.city.calendar.day = 1;
                 global.city.calendar.year++;

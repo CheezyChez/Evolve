@@ -1,5 +1,6 @@
 import { global, save, seededRandom, webWorker, keyMultiplier, keyMap, srSpeak, sizeApproximation, p_on, support_on, int_on, gal_on, spire_on, tmp_vars, setupStats, callback_queue } from './vars.js';
 import { loc } from './locale.js';
+import { crampedActive, needsGrid } from './cramped.js';
 import { expPrestigeReq, expPrestige, landInfo, landWarMax, landRegionUnlocked, infLevel, isLandBuilding, landWeight, landSpaceRegion } from './functions.js';
 import { timeCheck, timeFormat, vBind, popover, clearPopper, flib, tagEvent, clearElement, costMultiplier, darkEffect, genCivName, powerModifier, powerCostMod, calcPrestige, adjustCosts, modRes, messageQueue, buildQueue, format_emblem, shrineBonusActive, calc_mastery, calcPillar, calcGenomeScore, getShrineBonus, eventActive, easterEgg, getHalloween, trickOrTreat, deepClone, hoovedRename, get_qlevel } from './functions.js';
 import { unlockAchieve, challengeIcon, alevel, universeAffix, checkAdept } from './achieve.js';
@@ -6266,6 +6267,10 @@ export function drawCity(){
 
         if(!checkCityRequirements(city_name))
             return;
+
+        if (crampedActive() && needsGrid(city_name)){
+            return;
+        }
 
         let action = actions.city[city_name];
         let category = 'category' in action ? action.category : 'utility';

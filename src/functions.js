@@ -9,6 +9,7 @@ import { gridDefs } from './industry.js';
 import { govActive } from './governor.js';
 import { govEffect } from './civics.js';
 import { highPopAdjust } from './prod.js';
+import { storageMult, knowledgeBonus } from './cramped.js';
 import { universeLevel, universeAffix, alevel } from './achieve.js';
 import { astrologySign, astroVal } from './seasons.js';
 import { shipCosts, TPShipDesc } from './truepath.js';
@@ -3626,10 +3627,11 @@ export function expMod(kind){
             if (global.race['dark_ages']){ p *= 2.5; }
             if (global.race['eden_gate']){ p *= 2; }
             if (global.race['dull_minds']){ p *= 1.25; }
+            if (global.race['cramped']){ p /= knowledgeBonus(); }
             if (global.race['divine_trial']){ p *= 2; }
             break;
         case 'storage':
-            if (global.race['cramped']){ p *= 0.6; }
+            if (global.race['cramped']){ p *= storageMult(); }
             if (global.race['dark_ages']){ p *= 0.75; }
             if (global.race['total_collapse']){ p *= 0.6; }
             if (global.race['divine_trial']){ p *= 0.5; }
@@ -3852,7 +3854,7 @@ function landRegionOf(c_action){
 }
 
 function landAdjust(costs, c_action, wiki){
-    if (!wiki && global.race['land_limit'] && c_action && !costs['Custom']){
+    if (!wiki && (global.race['land_limit'] || global.race['cramped']) && c_action && !costs['Custom']){
         let spot = landRegionOf(c_action);
         if (spot){
             let need = landWeight(spot.region, spot.key);

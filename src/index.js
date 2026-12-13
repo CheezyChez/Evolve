@@ -9,6 +9,7 @@ import { defineIndustry, setPowerGrid, gridDefs, clearGrids } from './industry.j
 import { defineGovernment, defineGarrison, buildGarrison, commisionGarrison, foreignGov } from './civics.js';
 import { races, shapeShift, renderPsychicPowers, renderSupernatural } from './races.js';
 import { drawEvolution, drawCity, drawTech, resQueue, clearResDrag } from './actions.js';
+import { drawCramped } from './cramped_ui.js';
 import { renderSpace, ascendLab, terraformLab } from './space.js';
 import { renderFortress, buildFortress, drawMechLab, clearMechDrag, drawHellObservations } from './portal.js';
 import { renderEdenic } from './edenic.js';
@@ -416,6 +417,7 @@ export function loadTab(tab){
                                 switch (tab){
                                     case 0:
                                         drawCity();
+                                        drawCramped();
                                         break;
                                     case 1:
                                     case 2:
@@ -445,6 +447,7 @@ export function loadTab(tab){
                 });
                 if (global.race.species !== 'protoplasm'){
                     drawCity();
+                    drawCramped();
                     renderSpace();
                     renderFortress();
                     renderTauCeti();
