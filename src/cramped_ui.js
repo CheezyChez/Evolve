@@ -68,12 +68,20 @@ export function openCramped(key){
     if (!crampedActive()){
         return;
     }
-    boardOpen = true;
     if (key){
         pending = { key: key, utility: false, paid: true };
-        messageQueue(loc('grid_pick_cell',[titleOf(key)]), 'info', false, ['progress']);
     }
+    boardOpen = true;
+    // Show the board before anything that could fail, so a message problem
+    // can never leave it closed.
     drawCramped();
+    if (key){
+        try { messageQueue(loc('grid_pick_cell',[titleOf(key)]), 'info', false, ['progress']); } catch (e){}
+    }
+    if ($('#crampedPanel').is(':hidden')){
+        boardOpen = false;
+        pending = false;
+    }
 }
 
 export function closeCramped(){
@@ -320,6 +328,7 @@ function drawBoard(){
             <div>${loc('grid_liveability',[liveability().grade, liveability().score])} <span style="color:#8f8f9f">${moodText()}</span></div>
             ${unh.cap > 0 ? `<div class="has-text-danger">${loc('grid_unhappy',[unh.industry, unh.dust])}</div>` : ''}
             ${st.done ? `<div class="has-text-success">${loc('grid_done')}</div>` : ''}
+            <div style="color:#6f6f80;font-size:11px">${loc('grid_diag',[crampedActive() ? 1 : 0, buildings().length, unplacedCount('shed') > -1 ? Object.keys(global.city || {}).filter(function(k){ return unplacedCount(k) > 0; }).length : 0])}</div>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
             <div>${siteHtml()}${gridHtml()}${legendHtml()}</div>
@@ -587,6 +596,10 @@ setInterval(function(){
         return;
     }
     sidebarEntry();
+    // Repair a board that should be open but is not.
+    if (boardOpen && $('#crampedPanel').length && $('#crampedPanel').is(':hidden')){
+        drawCramped();
+    }
     if (!boardOpen && !pending){
         let key = firstUnplaced();
         if (key){
