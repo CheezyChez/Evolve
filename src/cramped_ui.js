@@ -41,6 +41,15 @@ function panel(){
 // A line in the resource sidebar: always there while the challenge runs, and
 // the way back to the board at any time.
 function sidebarEntry(){
+    try {
+        buildSidebarEntry();
+    }
+    catch (e){
+        // The sidebar must never break the game loop.
+    }
+}
+
+function buildSidebarEntry(){
     let host = $('#resources');
     if (!host.length){
         return;
@@ -100,7 +109,8 @@ function costText(key, isUtil){
     if (!act || !act.cost){
         return '';
     }
-    let costs = adjustCosts(act);
+    let costs;
+    try { costs = adjustCosts(act); } catch (e){ return ''; }
     Object.keys(costs).forEach(function(res){
         if (['Custom','Structs','Morale','Army','HellArmy','Troops','Bool'].indexOf(res) >= 0){
             return;
@@ -239,18 +249,26 @@ function gridHtml(){
 function paletteHtml(){
     let rows = [];
     let keys = Object.keys(actions.city).filter(function(key){
-        if (!needsGrid(key)){ return false; }
-        if (key.startsWith('land_') || key.startsWith('inf_')){ return false; }
-        let act = actions.city[key];
-        if (!act || !act.cost){ return false; }
-        return checkCityRequirements(key);
+        try {
+            if (!needsGrid(key)){ return false; }
+            if (key.startsWith('land_') || key.startsWith('inf_')){ return false; }
+            let act = actions.city[key];
+            if (!act || !act.cost){ return false; }
+            return checkCityRequirements(key);
+        }
+        catch (e){ return false; }
     });
     keys.forEach(function(key){
+      try {
         let size = footprint(key);
         let active = pending && pending.key === key && !pending.utility;
         let open = unplacedCount(key);
         rows.push(`<button class="crq-pal${active ? ' is-active' : ''}" data-key="${key}" style="display:block;width:100%;text-align:left;margin:2px 0;padding:4px 6px;background:${active ? '#4a5fc8' : '#2a2a33'};color:#fff;border:1px solid #55555f;border-radius:4px;cursor:pointer">
             <strong>${titleOf(key)}</strong> <span style="color:#bdbdd0">${size[0]}x${size[1]}</span>${open > 0 ? ` <span class="has-text-warning">${loc('grid_place_unplaced',[open])}</span>` : ''}<br><span style="font-size:11px;color:#c9c9d4">${costText(key, false)}</span></button>`);
+      }
+      catch (e){
+        // One odd building must not take the whole board down.
+      }
     });
     if (!rows.length){
         rows.push(`<div class="has-text-grey">${loc('grid_no_buildings')}</div>`);
