@@ -13,6 +13,7 @@ import { races, traits, traitCostMod, racialTrait } from './races.js';
 import { addSmelter } from './industry.js'
 import { exBuildingEffect, exBanner } from './expansion2.js';
 import { extinction, extinctionGains, exResetGains, transcendReset } from './resets.js';
+import { exModePanel } from './exbattle.js';
 
 // Expansion: a simple building that gives a passive bonus (see exBuildings in expansion2.js)
 function exB(key, reqs, costs, mult){
@@ -2410,7 +2411,6 @@ const edenicModules = {
         halo_library: exB('halo_library', { gardens: 1 }, { Money: 4000000000, Bolognium: 6000000, Stanene: 25000000 }),
         cradle_souls: exB('cradle_souls', { gardens: 1 }, { Money: 3500000000, Asphodel_Powder: 4000, Soul_Gem: 5 }, 1.22),
         sky_treasury: exB('sky_treasury', { gardens: 1 }, { Money: 5000000000, Bolognium: 8000000, Adamantite: 20000000 }),
-        eternal_bloom: exB('eternal_bloom', { bloom: 1 }, { Money: 6000000000, Asphodel_Powder: 3500, Bolognium: 8000000 }, 1.18),
         stairway: {
             id: 'eden-stairway',
             title(){ return loc('ex_stairway_title'); },
@@ -2476,6 +2476,20 @@ const edenicModules = {
             flair(){ return loc('ex_transcend_flair'); }
         }
     },
+    eden_ascent: {
+        info: {
+            name(){ return loc('ex_ascent_name'); },
+            desc(){ return loc('ex_ascent_desc'); },
+            prop(){ return `${exBanner('gardens')}${exModePanel('ascent')}`; }
+        }
+    },
+    obl_void: {
+        info: {
+            name(){ return loc('ex_void_name'); },
+            desc(){ return loc('ex_void_desc'); },
+            prop(){ return `${exBanner('oblivion')}${exModePanel('void')}`; }
+        }
+    },
     obl_threshold: {
         info: {
             name(){ return loc('ex_threshold_name'); },
@@ -2495,7 +2509,6 @@ const edenicModules = {
         },
         entropy_siphon: exB('entropy_siphon', { oblivion: 2 }, { Money: 8000000000, Orichalcum: 10000000, Stanene: 40000000 }),
         bone_cathedral: exB('bone_cathedral', { oblivion: 2 }, { Money: 7000000000, Neutronium: 8000000, Soul_Gem: 20 }, 1.22),
-        endless_descent: exB('endless_descent', { descent: 1 }, { Money: 12000000000, Neutronium: 10000000, Orichalcum: 12000000 }, 1.18),
         heart_expedition: exMission('heart_expedition', { oblivion: 2 }, ['oblivion',3],
             { Money: 80000000000, Neutronium: 60000000, Orichalcum: 60000000 },
             function(){ global.settings.eden['heart'] = true; },

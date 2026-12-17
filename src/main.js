@@ -27,6 +27,7 @@ import { godTick, godPenalty, godMigrate } from './godstones.js';
 import { perkRank, tspeedSel } from './functions.js';
 import { mapTick } from './civmap.js';
 import { exMoraleBonus, exMoralePenalty, exDaily } from './expansion2.js';
+import { exBattleTick } from './exbattle.js';
 godMigrate();
 scenarioClamp();
 trialSeal();
@@ -11581,6 +11582,7 @@ var kplv = 60;
 function longLoop(){
     mapTick();
     exDaily(messageQueue);
+    exBattleTick();
     const date = new Date();
     const astroSign = astrologySign();
     if (global.race.species !== 'protoplasm'){

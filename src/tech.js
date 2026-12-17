@@ -15790,6 +15790,7 @@ const techs = {
         effect(){ return loc('tech_ex_eternal_bloom_effect'); },
         action(){
             if (payCosts($(this)[0])){
+                global.settings.eden['ascent'] = true;
                 return true;
             }
             return false;
@@ -15831,6 +15832,7 @@ const techs = {
         effect(){ return loc('tech_ex_endless_descent_effect'); },
         action(){
             if (payCosts($(this)[0])){
+                global.settings.eden['void'] = true;
                 return true;
             }
             return false;

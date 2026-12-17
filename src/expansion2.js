@@ -5,7 +5,7 @@ import { global } from './vars.js';
 import { loc } from './locale.js';
 
 // Late-bound helpers (set by functions.js once it has loaded) so this file never imports it.
-export const exHooks = { mastery(){ return 0; } };
+export const exHooks = { mastery(){ return 0; }, modeBonus(){ return 0; } };
 
 // ---------------------------------------------------------------- scenarios
 // t: what unlocks it, done: the reset that completes it, req: prestige needed for the safety nets
@@ -141,12 +141,8 @@ export const exBuildings = {
     void_anchor:      { s: 'eden',   kind: 'storage', per: 2,   cap: 25, zone: 'oblivion' },
     entropy_siphon:   { s: 'eden',   kind: 'tax',     per: 3,   cap: 25, zone: 'oblivion' },
     bone_cathedral:   { s: 'eden',   kind: 'growth',  per: 2,   cap: 25, morale: 1, zone: 'oblivion' },
-    // Tower of Hell: every floor climbed helps, the summit is a reward for finishing all 100 floors
-    tower_floor:      { s: 'portal', kind: 'army',    per: 0.5, cap: 100, also: { storage: 0.25 }, zone: 'tower' },
+    // Tower of Hell summit: reward for beating the Tower Lord (floor bonuses come from exbattle.js)
     tower_summit:     { s: 'portal', kind: 'food',    per: 10,  cap: 1,   also: { tax: 10, storage: 10 }, morale: 5, zone: 'tower' },
-    // Endless: no limit, every level counts
-    eternal_bloom:    { s: 'eden',   kind: 'food',    per: 1,   cap: Infinity, also: { growth: 1 }, zone: 'endless' },
-    endless_descent:  { s: 'eden',   kind: 'storage', per: 1,   cap: Infinity, also: { tax: 1 }, zone: 'endless' }
 };
 export function exCount(key){
     let b = exBuildings[key];
@@ -208,6 +204,10 @@ export const exMilestones = [
     { key: 'grand_master', icon: 'book', get(){ return Math.floor(exHooks.mastery()); }, need: 250, b: { reward: 15, know: 3 } },
     { key: 'tower_climber', icon: 'sword', get(){ return global.stats.ex_tower || 0; }, need: 1, b: { army: 5, storage: 5 } },
     { key: 'tower_master', icon: 'sword', get(){ return global.stats.ex_tower || 0; }, need: 5, b: { reward: 10, army: 5 } },
+    { key: 'ascendant',   icon: 'star', get(){ return global.stats.ex_best_ascent || 0; }, need: 50,  b: { food: 5, growth: 5 } },
+    { key: 'seraph',      icon: 'star', get(){ return global.stats.ex_best_ascent || 0; }, need: 150, b: { food: 10, reward: 5 } },
+    { key: 'void_diver',  icon: 'skull', get(){ return global.stats.ex_best_void || 0; }, need: 50,  b: { storage: 5, tax: 5 } },
+    { key: 'abyss_gazer', icon: 'skull', get(){ return global.stats.ex_best_void || 0; }, need: 150, b: { tax: 10, reward: 5 } },
     { key: 'last_of_kind', icon: 'skull', get(){ return global.stats.extinction || 0; }, need: 1, b: { growth: 5, morale: 2 } },
     { key: 'oblivion_walker', icon: 'skull', get(){ return global.stats.extinction || 0; }, need: 5, b: { reward: 10, storage: 5 } }
 ];
@@ -234,7 +234,7 @@ export function exBonus(kind){
             if (exPerkData[a].t === kind){ perk += lvl(a) * exPerkData[a].v; }
         });
     }
-    let pct = perk + milestoneBonus(kind) + buildingBonus(kind);
+    let pct = perk + milestoneBonus(kind) + buildingBonus(kind) + exHooks.modeBonus(kind);
     if (kind === 'know'){
         return Math.max(0.5, 1 - pct / 100);
     }

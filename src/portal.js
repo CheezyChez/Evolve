@@ -21,11 +21,9 @@ import { perkRank } from './functions.js';
 import { exBuildingEffect, exBanner } from './expansion2.js';
 import { exProjection } from './edenic.js';
 import { abyssalReset } from './resets.js';
-
-function towerCost(offset, base, mult){
-    let floor = (offset || 0) + (global.portal['tower_floor'] ? global.portal.tower_floor.count : 0);
-    return floor < 100 ? Math.round(base * (mult ** floor)) : 0;
-}
+import { exModePanel, battleHooks } from './exbattle.js';
+battleHooks.unlockAchieve = function(a){ unlockAchieve(a); };
+battleHooks.renderFortress = function(){ renderFortress(); };
 
 // Expansion: a simple Hell building that gives a passive bonus (see exBuildings in expansion2.js)
 function exP(key, reqs, costs){
@@ -3741,59 +3739,8 @@ const fortressModules = {
             name(){ return loc('ex_tower_name'); },
             desc(){ return loc('ex_tower_desc'); },
             prop(){
-                let floor = global.portal['tower_floor'] ? global.portal.tower_floor.count : 0;
-                return `${exBanner('tower')}<span class="has-text-caution">${loc('ex_tower_progress',[floor,100])}</span>`;
+                return `${exBanner('tower')}${exModePanel('tower')}`;
             }
-        },
-        tower_floor: {
-            id: 'portal-tower_floor',
-            title(){
-                let floor = (global.portal['tower_floor'] ? global.portal.tower_floor.count : 0) + 1;
-                return floor > 100 ? loc('ex_tower_floor_done') : loc((floor % 25 === 0) ? 'ex_tower_floor_boss' : 'ex_tower_floor_title',[floor]);
-            },
-            desc(){
-                let floor = (global.portal['tower_floor'] ? global.portal.tower_floor.count : 0) + 1;
-                return `<div>${loc('ex_tower_floor_title',[Math.min(floor,100)])}</div>${floor % 25 === 0 ? `<div class="has-text-danger">${loc('ex_tower_floor_boss_desc',[jobScale(25)])}</div>` : ''}`;
-            },
-            reqs: { hell_tower: 1 },
-            queue_complete(){ return 100 - (global.portal['tower_floor'] ? global.portal.tower_floor.count : 0); },
-            cost: {
-                Money(offset){ return towerCost(offset, 80000000, 1.06); },
-                Infernite(offset){ return towerCost(offset, 6000, 1.06); },
-                Adamantite(offset){ return towerCost(offset, 300000, 1.06); },
-                Stanene(offset){ return towerCost(offset, 250000, 1.06); },
-                Troops(offset){
-                    let floor = (offset || 0) + (global.portal['tower_floor'] ? global.portal.tower_floor.count : 0) + 1;
-                    return floor <= 100 && floor % 25 === 0 ? jobScale(25) : 0;
-                }
-            },
-            effect(wiki){ return exBuildingEffect('tower_floor', wiki); },
-            action(args){
-                let count = global.portal['tower_floor'] ? global.portal.tower_floor.count : 0;
-                if (count < 100 && payCosts($(this)[0])){
-                    if ((count + 1) % 25 === 0){
-                        soldierDeath(jobScale(25));
-                        messageQueue(loc('ex_tower_boss_result',[count + 1]),'warning',false,['progress','hell']);
-                    }
-                    incrementStruct($(this)[0]);
-                    if (global.portal.tower_floor.count >= 100){
-                        global.tech['hell_tower'] = 2;
-                        global.stats['ex_tower'] = (global.stats['ex_tower'] || 0) + 1;
-                        unlockAchieve('tower_conqueror');
-                        messageQueue(loc('ex_tower_complete'),'special',false,['progress','hell']);
-                        renderFortress();
-                    }
-                    return true;
-                }
-                return false;
-            },
-            struct(){
-                return {
-                    d: { count: 0 },
-                    p: ['tower_floor','portal']
-                };
-            },
-            flair(){ return loc('ex_tower_floor_flair'); }
         },
         tower_summit: {
             id: 'portal-tower_summit',
