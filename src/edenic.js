@@ -2476,6 +2476,13 @@ const edenicModules = {
             flair(){ return loc('ex_transcend_flair'); }
         }
     },
+    eden_conquest: {
+        info: {
+            name(){ return loc('ex_conquest_name'); },
+            desc(){ return loc('ex_conquest_desc'); },
+            prop(){ return exModePanel('conquest'); }
+        }
+    },
     eden_ascent: {
         info: {
             name(){ return loc('ex_ascent_name'); },

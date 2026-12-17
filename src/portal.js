@@ -21,7 +21,7 @@ import { perkRank } from './functions.js';
 import { exBuildingEffect, exBanner } from './expansion2.js';
 import { exProjection } from './edenic.js';
 import { abyssalReset } from './resets.js';
-import { exModePanel, battleHooks } from './exbattle.js';
+import { exModePanel, battleHooks, spireScene } from './exbattle.js';
 battleHooks.unlockAchieve = function(a){ unlockAchieve(a); };
 battleHooks.renderFortress = function(){ renderFortress(); };
 
@@ -3065,7 +3065,7 @@ const fortressModules = {
             support: 'purifier',
             prop(){
                 let desc = ` - <span class="has-text-advanced">${loc('portal_spire_supply')}:</span> <span class="has-text-caution">{{ supply | filter }} / {{ sup_max | filter }}</span>`;
-                return desc + ` (<span class="has-text-success">+{{ diff | filter(2) }}/s</span>)`;
+                return desc + ` (<span class="has-text-success">+{{ diff | filter(2) }}/s</span>)` + (global.portal['spire'] ? spireScene() : '');
             },
             filter(v,fix){
                 let val = fix ? +(v).toFixed(fix) : Math.floor(v);

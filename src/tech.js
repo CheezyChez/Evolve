@@ -15755,6 +15755,27 @@ const techs = {
             return false;
         }
     },
+    ex_conquest: {
+        id: 'tech-ex_conquest',
+        title(){ return loc('tech_ex_conquest'); },
+        desc(){ return loc('tech_ex_conquest'); },
+        category: 'edenic',
+        era: 'existential',
+        reqs: { elysium: 3 },
+        grant: ['conquest',1],
+        cost: {
+            Knowledge(){ return 110000000; },
+            Omniscience(){ return 28000; },
+        },
+        effect(){ return loc('tech_ex_conquest_effect'); },
+        action(){
+            if (payCosts($(this)[0])){
+                global.settings.eden['conquest'] = true;
+                return true;
+            }
+            return false;
+        }
+    },
     ex_seraphic_hymns: {
         id: 'tech-ex_seraphic_hymns',
         title(){ return loc('tech_ex_seraphic_hymns'); },

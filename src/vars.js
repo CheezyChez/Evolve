@@ -2305,7 +2305,7 @@ function setRegionStates(reset){
             'alien1','alien2','chthonian','titan','enceladus','triton','eris','kuiper'
         ],
         portal: ['fortress','badlands','pit','ruins','gate','lake','spire','wasteland','abyss','tower'],
-        eden: ['asphodel','elysium','isle','palace','gardens','threshold','wastes','heart','ascent','void'],
+        eden: ['asphodel','elysium','isle','palace','gardens','threshold','wastes','heart','ascent','void','conquest'],
         tau: ['home','red','roid','gas','gas2','star']
     };
     

@@ -204,6 +204,8 @@ export const exMilestones = [
     { key: 'grand_master', icon: 'book', get(){ return Math.floor(exHooks.mastery()); }, need: 250, b: { reward: 15, know: 3 } },
     { key: 'tower_climber', icon: 'sword', get(){ return global.stats.ex_tower || 0; }, need: 1, b: { army: 5, storage: 5 } },
     { key: 'tower_master', icon: 'sword', get(){ return global.stats.ex_tower || 0; }, need: 5, b: { reward: 10, army: 5 } },
+    { key: 'eden_warlord', icon: 'crown', get(){ return global.stats.ex_best_conquest || 0; }, need: 50,  b: { tax: 5, army: 5 } },
+    { key: 'eden_emperor', icon: 'crown', get(){ return global.stats.ex_best_conquest || 0; }, need: 150, b: { tax: 10, reward: 5 } },
     { key: 'ascendant',   icon: 'star', get(){ return global.stats.ex_best_ascent || 0; }, need: 50,  b: { food: 5, growth: 5 } },
     { key: 'seraph',      icon: 'star', get(){ return global.stats.ex_best_ascent || 0; }, need: 150, b: { food: 10, reward: 5 } },
     { key: 'void_diver',  icon: 'skull', get(){ return global.stats.ex_best_void || 0; }, need: 50,  b: { storage: 5, tax: 5 } },
