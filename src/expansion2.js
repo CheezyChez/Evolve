@@ -5,7 +5,7 @@ import { global } from './vars.js';
 import { loc } from './locale.js';
 
 // Late-bound helpers (set by functions.js once it has loaded) so this file never imports it.
-export const exHooks = { mastery(){ return 0; }, modeBonus(){ return 0; } };
+export const exHooks = { mastery(){ return 0; }, modeBonus(){ return 0; }, eventBonus(){ return 0; } };
 
 // ---------------------------------------------------------------- scenarios
 // t: what unlocks it, done: the reset that completes it, req: prestige needed for the safety nets
@@ -236,18 +236,18 @@ export function exBonus(kind){
             if (exPerkData[a].t === kind){ perk += lvl(a) * exPerkData[a].v; }
         });
     }
-    let pct = perk + milestoneBonus(kind) + buildingBonus(kind) + exHooks.modeBonus(kind);
+    let pct = perk + milestoneBonus(kind) + buildingBonus(kind) + exHooks.modeBonus(kind) + exHooks.eventBonus(kind);
     if (kind === 'know'){
         return Math.max(0.5, 1 - pct / 100);
     }
     return 1 + pct / 100;
 }
 export function exMoraleBonus(){
-    return milestoneBonus('morale') + buildingBonus('morale');
+    return milestoneBonus('morale') + buildingBonus('morale') + exHooks.eventBonus('morale');
 }
 // Reset rewards (Plasmids, Phage, Dark Energy...): milestones and the Extinction perk
 export function exRewardMult(){
-    let pct = milestoneBonus('reward');
+    let pct = milestoneBonus('reward') + exHooks.eventBonus('reward');
     if (!(global.race && global.race['divine_trial'])){
         pct += lvl('extinction_event') * exPerkData.extinction_event.v;
     }

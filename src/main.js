@@ -28,6 +28,7 @@ import { perkRank, tspeedSel } from './functions.js';
 import { mapTick } from './civmap.js';
 import { exMoraleBonus, exMoralePenalty, exDaily } from './expansion2.js';
 import { exBattleTick } from './exbattle.js';
+import { eventTick } from './exevent.js';
 godMigrate();
 scenarioClamp();
 trialSeal();
@@ -11583,6 +11584,7 @@ function longLoop(){
     mapTick();
     exDaily(messageQueue);
     exBattleTick();
+    eventTick();
     const date = new Date();
     const astroSign = astrologySign();
     if (global.race.species !== 'protoplasm'){

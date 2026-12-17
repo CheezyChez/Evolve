@@ -16,6 +16,7 @@ import { drawShipYard, clearShipDrag, renderTauCeti } from './truepath.js';
 import { arpa, clearGeneticsDrag } from './arpa.js';
 import { drawTrialTab } from './godstones.js';
 import { drawMapTab } from './civmap.js';
+import { drawEventTab } from './exevent.js';
 import { tspeedMax, tspeedSel, tspeedSet, tspeedBuy, tspeedCosts, tspeedCurrency } from './functions.js';
 
 export function mainVue(){
@@ -342,6 +343,7 @@ export function initTabs(){
         loadTab(`mTabObserve`);
         loadTab(`mTabTrial`);
         loadTab(`mTabMap`);
+        loadTab(`mTabEvent`);
     }
     else {
         loadTab(global.settings.civTabs);
@@ -365,6 +367,7 @@ export function loadTab(tab){
         clearElement($(`#mTabObserve`));
         clearElement($(`#mTabTrial`));
         clearElement($(`#mTabMap`));
+        clearElement($(`#mTabEvent`));
     }
     else {
         tagEvent('page_view',{ page_title: `Evolve - All Tabs` });
@@ -925,6 +928,10 @@ export function loadTab(tab){
         case 10:
         case 'mTabMap':
             drawMapTab();
+            break;
+        case 11:
+        case 'mTabEvent':
+            drawEventTab();
             break;
         case 'mTabObserve':
         default:
@@ -1566,6 +1573,15 @@ export function index(){
         <div id="mTabMap"></div>
     </b-tab-item>`);
     tabs.append(civmap);
+
+    // Event tab (expansion): seasonal events checked against the server's date (needs a network connection).
+    let events = $(`<b-tab-item :visible="s.showCity">
+        <template slot="header">
+            {{ 'ex_event_tab' | label }}
+        </template>
+        <div id="mTabEvent"></div>
+    </b-tab-item>`);
+    tabs.append(events);
 
     // Right Column
     columns.append(`<div id="queueColumn" class="queueCol column"></div>`);

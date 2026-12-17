@@ -18,6 +18,7 @@ export const changeList = [
             `Animated battle scenes: watch your soldiers, champions and constructs charge and defeat enemies and the Tower Lord. The original Spire also shows your mechs fighting.`,
             `New research unlocks every new section (Abyssal Cartography, Tower of Hell, Celestial Navigation, Veil Theory and more), plus upgrade research that makes the Abyss, Gardens and Oblivion buildings 50% stronger.`,
             `Race lab: every Ascension and Apotheosis gives one permanent bonus gene, with no cap.`,
+            `Events tab (needs an internet connection): the Christmas event runs all December. Earn Candy Canes and spend them on limited-time perks and permanent prizes.`,
             `New artwork for scenarios, milestones and the new regions. The wiki covers everything.`
         ]
     },

@@ -574,6 +574,11 @@ export function challengesPage(content){
             subSideMenu('add',`challenges-gameplay`,'exp_research',loc('wiki_challenges_exp_research'));
         }
         {
+            let box = infoBoxBuilder(exp,{ name: 'exp_events', template: 'challenges', paragraphs: 2, h_level: 2 });
+            addAchievements(box,false,['xmas_spirit']);
+            subSideMenu('add',`challenges-gameplay`,'exp_events',loc('wiki_challenges_exp_events'));
+        }
+        {
             let box = infoBoxBuilder(exp,{ name: 'exp_lab', template: 'challenges', paragraphs: 1, h_level: 2 });
             subSideMenu('add',`challenges-gameplay`,'exp_lab',loc('wiki_challenges_exp_lab'));
         }
