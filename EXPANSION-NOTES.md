@@ -118,3 +118,4 @@ Only resets every run can reach are used (Vacuum Collapse, Terraform and the Tru
 ## Map tab
 - New main tab, "Map" (src/civmap.js, tab index 10). Overview star map, plus a home-planet view that sorts city buildings into sectors (Residential, Commercial, Trade, Science, Industrial, Utility, Military, Outskirts). There are also sub-tabs for Space, Interstellar, Andromeda, Hell, Tau Ceti and Eden, each split by planet or region.
 - Counts update live. The map redraws once a game day when a new kind of building or region appears.
+- Save Editor (save-editor.html, linked in the bottom bar next to Wiki): decodes an LZ-String Base64 export, edits prestige/resources/raw JSON, re-encodes.

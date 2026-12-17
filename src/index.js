@@ -1575,6 +1575,7 @@ export function index(){
                 <h2 class="is-sr-only">External Links</h2>
                 <ul class="external-links">
                     <li><a href="wiki.html" target="_blank">Wiki</a></li>
+                    <li><a href="save-editor.html" target="_blank">Save Editor</a></li>
                 </ul>
             </span>
         </div>

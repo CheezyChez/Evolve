@@ -9,7 +9,8 @@ export const changeList = [
             `Time Speed (Settings): run the game at 2x for free, or buy 3x up to 10x once with Plasmids (Anti-Plasmids in the Antimatter universe). The speed you pick stays on and overrides offline accelerated time, which is saved for later.`,
             `New Map tab: a star map of everywhere you have built, plus a view of your home planet split into sectors, and views for Space, Interstellar, Andromeda, Hell, Tau Ceti and the Edenic Realm.`,
             `Fixed: God Stone data no longer overwrites the gods your species worships (this broke Fanaticism and some temple text). Older saves are repaired on load.`,
-            `The bottom bar now says Fan Fork of Evolve and only links to the Wiki.`
+            `The bottom bar now says Fan Fork of Evolve and links only to the Wiki and the new Save Editor.`,
+            `Save Editor: paste an exported save code, change prestige currencies, resources or anything else in the save, and get a new code to import.`
         ]
     },
     {

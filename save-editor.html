@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evolve save editor</title>
+<link rel="icon" href="evolved.ico" type="images/x-icon">
+<script src="lib/lz-string.min.js"></script>
+<style>
+:root { --bg:#1f2124; --panel:#2a2d31; --line:#3b3f45; --text:#e3e3e3; --muted:#9aa0a6; --accent:#f5c242; --ok:#6fcf73; --bad:#ff6b6b; --input:#17191b; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 Lato, -apple-system, "Segoe UI", Helvetica, sans-serif; }
+main { max-width: 1000px; margin: 0 auto; padding: 20px 16px 60px; }
+h1 { margin: 0 0 4px; font-size: 1.5rem; color: var(--accent); }
+h2 { font-size: 1.1rem; margin: 0 0 10px; }
+p.sub { margin: 0 0 18px; color: var(--muted); }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+textarea { width: 100%; background: var(--input); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; resize: vertical; }
+input[type=text], input[type=number] { background: var(--input); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 5px 7px; font: inherit; width: 100%; min-width: 0; }
+button { background: #3a3f46; color: var(--text); border: 1px solid #4b5159; border-radius: 6px; padding: 7px 13px; font: inherit; cursor: pointer; margin: 6px 6px 0 0; }
+button:hover { background: #474d55; }
+button.primary { background: #8a6d12; border-color: #b08c1a; color: #fff; }
+button.primary:hover { background: #a2811a; }
+button:disabled { opacity: .45; cursor: default; }
+.status { margin-top: 8px; min-height: 1.2em; font-size: .92rem; }
+.status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.field label { display: block; font-size: .82rem; color: var(--muted); margin-bottom: 3px; }
+.row { display: grid; grid-template-columns: minmax(110px, 1.2fr) 1fr 1fr auto; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .max { color: var(--muted); font-size: .85rem; }
+.row button { margin: 0; padding: 4px 9px; font-size: .85rem; }
+.head { font-size: .8rem; color: var(--muted); border-bottom: 1px solid var(--line); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.tools input { width: auto; flex: 1 1 180px; }
+.hidden { display: none; }
+.note { color: var(--muted); font-size: .88rem; margin: 6px 0 0; }
+.warn { color: var(--accent); }
+details summary { cursor: pointer; color: var(--accent); }
+a { color: var(--accent); }
+@media (max-width: 560px) { .row { grid-template-columns: 1fr 1fr; } .row .max { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Evolve save editor</h1>
+  <p class="sub">For the Fan Fork of Evolve. Paste a save code (Settings &rarr; Export), change what you want, then copy the new code back in with Settings &rarr; Import. <a href="index.html">Back to the game</a></p>
+
+  <section>
+    <h2>1. Load a save</h2>
+    <textarea id="inCode" rows="5" placeholder="Paste your exported save code here (LZ-String Base64)"></textarea>
+    <div>
+      <button class="primary" id="btnDecode">Decode</button>
+      <button id="btnLocal" title="Reads the save this browser's copy of the game keeps">Load from this browser's game</button>
+      <button id="btnClear">Clear</button>
+    </div>
+    <div class="status" id="stLoad"></div>
+  </section>
+
+  <div id="editor" class="hidden">
+    <section>
+      <h2>Summary</h2>
+      <div id="summary" class="note"></div>
+    </section>
+
+    <section>
+      <h2>2. Prestige currencies</h2>
+      <div class="grid" id="prestige"></div>
+      <p class="note">These carry over between resets.</p>
+    </section>
+
+    <section>
+      <h2>Resources this run</h2>
+      <div class="tools">
+        <input type="text" id="resFilter" placeholder="Filter resources">
+        <button id="btnFillAll">Fill all to max</button>
+      </div>
+      <div class="row head"><span>Resource</span><span>Amount</span><span class="max">Max</span><span></span></div>
+      <div id="resources"></div>
+      <p class="note">Only resources you have unlocked are shown. A max of -1 means no limit.</p>
+    </section>
+
+    <section>
+      <details>
+        <summary>Advanced: edit the full save as JSON</summary>
+        <p class="note warn">Anything can be changed here. A typo can break the save, so keep your original code.</p>
+        <div class="tools">
+          <input type="text" id="jsonFind" placeholder="Find text in JSON">
+          <button id="btnFind">Find next</button>
+          <button id="btnFromFields">Refresh from fields above</button>
+        </div>
+        <textarea id="json" rows="18" spellcheck="false"></textarea>
+        <div class="status" id="stJson"></div>
+      </details>
+    </section>
+
+    <section>
+      <h2>3. Get the new save code</h2>
+      <button class="primary" id="btnEncode">Make save code</button>
+      <button id="btnCopy" disabled>Copy</button>
+      <button id="btnWriteLocal" disabled title="Writes straight into this browser's copy of the game">Write to this browser's game</button>
+      <textarea id="outCode" rows="5" readonly placeholder="Your new save code appears here"></textarea>
+      <div class="status" id="stOut"></div>
+      <p class="note">Before "Write to this browser's game", close every game tab, or the game overwrites the change on its next autosave.</p>
+    </section>
+  </div>
+</main>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const PRESTIGE = [
+    ['Plasmid','Plasmids'],['AntiPlasmid','Anti-Plasmids'],['Phage','Phage'],['Dark','Dark Energy'],
+    ['Harmony','Harmony Crystals'],['AICore','AI Cores'],['Artifact','Artifacts'],['Blood_Stone','Blood Stones'],
+    ['Supercoiled','Supercoiled Plasmids']
+  ];
+  let save = null;
+
+  function status(el, msg, ok){ el.textContent = msg; el.className = 'status ' + (ok ? 'ok' : 'bad'); }
+  function num(v){ const n = Number(v); return isFinite(n) ? n : 0; }
+  function fmt(n){ return typeof n === 'number' ? n.toLocaleString(undefined,{maximumFractionDigits:2}) : String(n); }
+
+  function decode(code){
+    code = code.trim();
+    if (!code) throw new Error('Paste a save code first.');
+    let text = LZString.decompressFromBase64(code);
+    if (!text) throw new Error('This is not a valid save code (could not decompress it).');
+    return JSON.parse(text);
+  }
+
+  function load(obj, where){
+    if (!obj || typeof obj !== 'object' || !obj.race) throw new Error('That decoded, but it does not look like an Evolve save.');
+    save = obj;
+    render();
+    $('editor').classList.remove('hidden');
+    $('outCode').value = ''; $('btnCopy').disabled = true; $('btnWriteLocal').disabled = true; $('stOut').textContent = '';
+    status($('stLoad'), 'Loaded ' + where + '.', true);
+  }
+
+  function render(){
+    const r = save.race || {}, st = save.stats || {};
+    const parts = [];
+    parts.push('Version ' + (save.version || '?'));
+    parts.push('Species: ' + (r.species || '?'));
+    parts.push('Universe: ' + (r.universe || 'standard'));
+    if (save.city && save.city.calendar) parts.push('Year ' + fmt(save.city.calendar.year) + ', day ' + fmt(save.city.calendar.day));
+    if (st.reset !== undefined) parts.push('Resets: ' + fmt(st.reset));
+    if (st.achieve) parts.push('Achievements: ' + Object.keys(st.achieve).length);
+    $('summary').textContent = parts.join(' · ');
+
+    const pBox = $('prestige'); pBox.innerHTML = '';
+    if (!save.prestige) save.prestige = {};
+    PRESTIGE.forEach(([key,label]) => {
+      if (!save.prestige[key]) save.prestige[key] = { count: 0 };
+      const d = document.createElement('div'); d.className = 'field';
+      d.innerHTML = '<label></label><input type="number" min="0" step="any">';
+      d.querySelector('label').textContent = label;
+      const inp = d.querySelector('input'); inp.value = save.prestige[key].count || 0;
+      inp.addEventListener('input', () => { save.prestige[key].count = Math.max(0, num(inp.value)); syncJson(); });
+      pBox.appendChild(d);
+    });
+
+    drawResources();
+    syncJson();
+  }
+
+  function drawResources(){
+    const box = $('resources'); box.innerHTML = '';
+    const f = $('resFilter').value.trim().toLowerCase();
+    const res = save.resource || {};
+    Object.keys(res).sort().forEach(key => {
+      const r = res[key];
+      if (!r || typeof r !== 'object' || typeof r.amount !== 'number') return;
+      if (!r.display && r.amount === 0) return;
+      const name = r.name || key;
+      if (f && !name.toLowerCase().includes(f) && !key.toLowerCase().includes(f)) return;
+      const row = document.createElement('div'); row.className = 'row';
+      row.innerHTML = '<span class="name"></span><input type="number" step="any"><span class="max"></span><button>Max</button>';
+      row.querySelector('.name').textContent = name; row.querySelector('.name').title = key;
+      const inp = row.querySelector('input'); inp.value = r.amount;
+      row.querySelector('.max').textContent = 'max ' + (typeof r.max === 'number' ? fmt(r.max) : '-');
+      inp.addEventListener('input', () => { r.amount = num(inp.value); syncJson(); });
+      const b = row.querySelector('button');
+      if (typeof r.max !== 'number' || r.max <= 0) b.disabled = true;
+      b.addEventListener('click', () => { r.amount = r.max; inp.value = r.max; syncJson(); });
+      box.appendChild(row);
+    });
+    if (!box.children.length) box.innerHTML = '<p class="note">No resources yet (this save is still in the evolution stage, or nothing matches the filter).</p>';
+  }
+
+  function syncJson(){ $('json').value = JSON.stringify(save, null, 1); $('stJson').textContent = ''; }
+
+  function readJson(){
+    try { const obj = JSON.parse($('json').value); save = obj; return true; }
+    catch(e){ status($('stJson'), 'JSON error: ' + e.message, false); return false; }
+  }
+
+  $('btnDecode').onclick = () => { try { load(decode($('inCode').value), 'from the pasted code'); } catch(e){ status($('stLoad'), e.message, false); } };
+  $('btnLocal').onclick = () => {
+    try {
+      const raw = localStorage.getItem('evolved');
+      if (!raw) throw new Error('No game save found in this browser for this site. Play the game here first, or paste a code.');
+      const obj = JSON.parse(LZString.decompressFromUTF16(raw));
+      $('inCode').value = LZString.compressToBase64(JSON.stringify(obj));
+      load(obj, "from this browser's game");
+    } catch(e){ status($('stLoad'), e.message, false); }
+  };
+  $('btnClear').onclick = () => { $('inCode').value = ''; save = null; $('editor').classList.add('hidden'); $('stLoad').textContent = ''; };
+  $('resFilter').oninput = drawResources;
+  $('btnFillAll').onclick = () => {
+    Object.values(save.resource || {}).forEach(r => { if (r && typeof r.amount === 'number' && (r.display || r.amount) && typeof r.max === 'number' && r.max > 0) r.amount = r.max; });
+    drawResources(); syncJson();
+  };
+  $('json').addEventListener('change', () => { if (readJson()) { render(); status($('stJson'), 'JSON applied.', true); } });
+  $('btnFromFields').onclick = syncJson;
+  $('btnFind').onclick = () => {
+    const t = $('json'), q = $('jsonFind').value; if (!q) return;
+    let i = t.value.indexOf(q, t.selectionEnd); if (i < 0) i = t.value.indexOf(q);
+    if (i < 0) { status($('stJson'), 'Not found.', false); return; }
+    t.focus(); t.setSelectionRange(i, i + q.length);
+    const line = t.value.slice(0, i).split('\n').length; t.scrollTop = Math.max(0, (line - 5) * 15.5);
+  };
+  $('btnEncode').onclick = () => {
+    if (!readJson()) { status($('stOut'), 'Fix the JSON error first.', false); return; }
+    $('outCode').value = LZString.compressToBase64(JSON.stringify(save));
+    $('btnCopy').disabled = false; $('btnWriteLocal').disabled = false;
+    status($('stOut'), 'Done. Import this code in the game: Settings → Import.', true);
+  };
+  $('btnCopy').onclick = async () => {
+    const t = $('outCode');
+    try { await navigator.clipboard.writeText(t.value); } catch(e){ t.select(); document.execCommand('copy'); }
+    status($('stOut'), 'Copied.', true);
+  };
+  $('btnWriteLocal').onclick = () => {
+    if (!confirm("Replace this browser's game save with the edited one? Close all game tabs first.")) return;
+    try {
+      const old = localStorage.getItem('evolved');
+      if (old) localStorage.setItem('evolved-editor-backup', old);
+      localStorage.setItem('evolved', LZString.compressToUTF16(JSON.stringify(save)));
+      status($('stOut'), 'Written. Your old save was kept as a backup (evolved-editor-backup). Open the game to see it.', true);
+    } catch(e){ status($('stOut'), 'Could not write: ' + e.message, false); }
+  };
+})();
+</script>
+</body>
+</html>
