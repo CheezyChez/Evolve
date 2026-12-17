@@ -6,6 +6,7 @@ import { universe_affixes, universe_types, piracy } from './space.js';
 import { monsters } from './portal.js';
 import { loc } from './locale.js'
 import { perkRank, scenarioAchieves } from './functions.js';
+import { exPerkData, exMilestoneHTML } from './expansion2.js';
 
 const achieve_list = {
     misc: [
@@ -48,7 +49,8 @@ const achieve_list = {
         'joyless','steelen','dissipated','technophobe','wheelbarrow','iron_will','failed_history','banana','pathfinder',
         'ashanddust','exodus','obsolete','bluepill','retired','gross','lamentis','overlord',`adam_eve`,'endless_hunger',
         'barren_soil','red_tape','gloom_age','cramped','gauntlet','land_limit',
-        'dark_ages','doomsday','total_collapse','hell_siege','eden_gate'
+        'dark_ages','doomsday','total_collapse','hell_siege','eden_gate',
+        'plague','endless_night','iron_rule','last_light','extinction_event','abyssal_path','pilgrim_path'
     ],
 };
 
@@ -2777,6 +2779,7 @@ const expansionPerkData = {
     hell_siege:     { v: 3, t: 'army' },
     eden_gate:      { v: 3, t: 'eden' }
 };
+Object.keys(exPerkData).forEach(function(a){ expansionPerkData[a] = exPerkData[a]; });
 Object.keys(expansionPerkData).forEach(function(a){
     let d = expansionPerkData[a];
     perkList[a] = {
@@ -2834,6 +2837,7 @@ export function drawPerks(){
     if (!hasPerk){
         perks.append($(`<div class="has-text-caution">${loc(`perks_none`)}</div>`));
     }
+    perks.append($(exMilestoneHTML(false)));
 }
 
 export function drawStats(){

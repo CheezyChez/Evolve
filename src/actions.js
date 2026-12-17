@@ -19,6 +19,7 @@ import { defineGovernor, govActive, removeTask, gov_tasks } from './governor.js'
 import { bioseed } from './resets.js';
 import { loadTab } from './index.js';
 import { perkRank } from './functions.js';
+import { exScenarioList, exScenarioUnlocked, exScenarioArt } from './expansion2.js';
 
 export const actions = {
     evolution: {
@@ -4542,15 +4543,9 @@ function trialForceGenes(){
     });
 }
 
-// Trial of the Gods needs an Apotheosis in the current universe (any universe counts for standard).
-// Saves from before this was tracked only know the total, so that counts for the standard universe.
+// Trial of the Gods is open to everyone who has the challenge genes (no Apotheosis needed any more).
 function trialUnlocked(){
-    if (global['sim']){ return true; }
-    let apo = global.stats['apo_uni'] || {};
-    if (!apo['l'] && global.stats['apotheosis'] > 0){
-        apo['l'] = 1;
-    }
-    return apo[universeAffix()] ? true : false;
+    return true;
 }
 
 // Which expansion challenges are unlocked, based on the resets you have done before
@@ -4649,6 +4644,11 @@ export function setChallengeScreen(){
     expansionChallenges().forEach(function(c){
         global.evolution[c] = { count: 0 };
     });
+    exScenarioList.forEach(function(sc){
+        if (exScenarioUnlocked(sc)){
+            global.evolution[sc] = { count: 0 };
+        }
+    });
     challengeGeneHeader();
     if (global.race['truepath'] || global.race['lone_survivor']){
         addAction('evolution','nerfed');
@@ -4732,6 +4732,11 @@ export function setChallengeScreen(){
     if (global.race.universe === 'evil' && ((global.stats.achieve['godslayer'] && global.stats.achieve.godslayer['e']) || global['sim'])){
         addAction('evolution','warlord');
     }
+    exScenarioList.forEach(function(sc){
+        if (exScenarioUnlocked(sc)){
+            addAction('evolution',sc);
+        }
+    });
     if (global['sim']){
         exitSimulation();
     }
@@ -5478,7 +5483,7 @@ Object.keys(challengeList).forEach(challenge => actions.evolution[challenge] = {
                     delete global.race['nerfed'];
                     delete global.race['badgenes'];
                 }
-                ['junker','cataclysm','banana','truepath','lone_survivor','fasting','warlord'].forEach(function(s){
+                ['junker','cataclysm','banana','truepath','lone_survivor','fasting','warlord','plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path'].forEach(function(s){
                     delete global.race[s];
                     $(`#evolution-${s}`).removeClass('hl');
                 });
@@ -5530,6 +5535,12 @@ const advancedChallengeList = {
     'lone_survivor': {t: 's', e: 'adam_eve' },
     'fasting': {t: 's', e: 'endless_hunger' },
     'warlord': {t: 's', e: 'what_is_best' },
+    'plague': {t: 's', e: 'plague' },
+    'endless_night': {t: 's', e: 'endless_night' },
+    'iron_rule': {t: 's', e: 'iron_rule' },
+    'last_light': {t: 's', e: 'last_light' },
+    'abyssal_path': {t: 's', e: 'abyssal_path' },
+    'pilgrim_path': {t: 's', e: 'pilgrim_path' },
 };
 Object.keys(advancedChallengeList).forEach(challenge => actions.evolution[challenge] = {
     id: `evolution-${challenge}`,
@@ -5634,6 +5645,9 @@ export function drawEvolution(){
 
 function challengeEffect(c){
     let text = challengeEffectBase(c);
+    if (exScenarioList.includes(c)){
+        text = `<div style="display:flex;gap:.5rem;align-items:center">${exScenarioArt(c,48)}<div>${text}</div></div>`;
+    }
     if (expPrestigeReq[c] && c !== 'land_limit'){
         let have = expPrestige();
         let need = expPrestigeReq[c];
@@ -5976,7 +5990,7 @@ function setScenario(scenario){
         });
     }
     else {
-        ['junker','cataclysm','banana','truepath','lone_survivor','fasting','warlord'].forEach(function(s){
+        ['junker','cataclysm','banana','truepath','lone_survivor','fasting','warlord','plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path'].forEach(function(s){
             delete global.race[s];
             $(`#evolution-${s}`).removeClass('hl');
         });

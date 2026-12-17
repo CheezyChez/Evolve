@@ -3,6 +3,20 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `2.1.0`,
+        date: `12/16/2026`,
+        changes: [
+            `Trial of the Gods is now available to everyone with challenge genes (no Apotheosis needed).`,
+            `4 new hard scenarios: Plague Year (Black Hole), Endless Night (Ascension), Iron Rule (Demonic Infusion) and Last Light (Extinction). Each has artwork, an achievement and a perk.`,
+            `2 new alternative paths, like True Path and Warlord: Abyssal Path (Hell is your frontier, ends by claiming the Abyss) and Pilgrim's Path (the road to Heaven, ends with Transcendence).`,
+            `Oblivion: a new section past the Edenic Realm. Breaching the Veil locks Apotheosis, and the run ends with the new Extinction reset (Plasmids, Phage, Supercoiled Plasmids, Harmony and Artifacts).`,
+            `Hell expanded: the Abyss, a new region with 5 buildings. Edenic Realm expanded: the Celestial Gardens, a new region with 5 buildings.`,
+            `Milestones: 16 permanent perks for resets, achievement stars, challenges, Divine achievements, Mastery, alternative paths and Extinctions (Perks tab).`,
+            `Stars past 5 now keep raising Harmony, Artifact and Supercoiled rewards, and the reset Plasmid cap. Mastery milestones raise every reset reward.`,
+            `New artwork for scenarios, milestones and the new regions. The wiki covers everything.`
+        ]
+    },
+    {
         version: `2.0.3`,
         date: `12/16/2026`,
         changes: [

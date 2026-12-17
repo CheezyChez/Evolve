@@ -14,6 +14,7 @@ import { astrologySign, astroVal } from './seasons.js';
 import { shipCosts, TPShipDesc } from './truepath.js';
 import { mechCost, mechDesc } from './portal.js';
 import { godPenalty } from './godstones.js';
+import { exHooks, exBonus, exPenalty, exRewardMult, exStarGain, exCapStars, exBuildCostMult, exScenarios, exPathCostMult } from './expansion2.js';
 
 var popperRef = false;
 export function popover(id,content,opts){
@@ -1420,6 +1421,8 @@ export const calc_mastery = (function(){
     }
 })();
 
+exHooks.mastery = function(){ return calc_mastery(); };
+
 export function masteryType(universe,detailed,unmodified){
     if (global.genes['challenge'] && global.genes.challenge >= 2){
         universe = universe || global.race.universe;
@@ -1540,6 +1543,8 @@ export function challenge_multiplier(value,type,decimals,inputs){
     if (inputs.tp !== undefined ? inputs.tp : global.race['truepath']){
         value = value * 1.1;
     }
+    // Expansion: Milestones and the Extinction perk raise every reset reward
+    value = value * exRewardMult();
     switch (challenge_level){
         case 1:
             return +(value * 1.05).toFixed(decimals);
@@ -1699,7 +1704,7 @@ export function calcPrestige(type,inputs){
         plasmid_cap = Math.floor(plasmid_cap * (1 + (challenge + (inputs.tp ? 1 : 0)) / 8));
     }
     else {
-        plasmid_cap = Math.floor(plasmid_cap * (1 + (Math.min(alevel(), 5) - (global.race['truepath'] ? 0 : 1)) / 8));
+        plasmid_cap = Math.floor(plasmid_cap * (1 + (exCapStars(alevel()) - (global.race['truepath'] ? 0 : 1)) / 8));
     }
 
     if (inputs.plas === undefined){
@@ -1756,10 +1761,8 @@ export function calcPrestige(type,inputs){
     if (['ascend','descend','terraform','apotheosis'].includes(type)){
         let pr_gain = 1;
         if (challenge === undefined){
-            pr_gain = alevel();
-            if (pr_gain > 5){
-                pr_gain = 5;
-            }
+            // Expansion: stars above 5 keep raising Harmony, Artifacts and Supercoiled Plasmids
+            pr_gain = exStarGain(alevel());
         }
         else {
             pr_gain = challenge + 1;
@@ -1852,6 +1855,7 @@ export function adjustCosts(c_action, offset, wiki){
     costs = scienceAdjust(costs, offset, wiki);
     costs = redTapeAdjust(costs, offset, wiki);
     costs = divineTrialAdjust(costs, offset, wiki);
+    costs = exPathAdjust(costs, c_action, offset, wiki);
     costs = rebarAdjust(costs, offset, wiki);
     costs = extraAdjust(costs, offset, wiki);
     costs = heavyAdjust(costs, offset, wiki);
@@ -1980,8 +1984,27 @@ function technoAdjust(costs, offset, wiki){
     return costs;
 }
 
+// Expansion: alternative path scenarios make the route you turned away from cost double
+function exPathAdjust(costs, c_action, offset, wiki){
+    let mult = wiki ? 1 : exPathCostMult(c_action);
+    if (mult === 1){
+        return costs;
+    }
+    const skip = ['Knowledge','Custom','Structs','Bool','Morale','Army','HellArmy','Troops','Supply','Species'];
+    var newCosts = {};
+    Object.keys(costs).forEach(function (res){
+        if (skip.includes(res) || global.prestige.hasOwnProperty(res)){
+            newCosts[res] = costs[res];
+        }
+        else {
+            newCosts[res] = function(){ return Math.round(costs[res](offset, wiki) * mult); }
+        }
+    });
+    return newCosts;
+}
+
 function divineTrialAdjust(costs, offset, wiki){
-    if (global.race['divine_trial']){
+    if (global.race['divine_trial'] || exBuildCostMult() !== 1){
         const skip = ['Knowledge','Custom','Structs','Bool','Morale','Army','HellArmy','Troops','Supply','Species'];
         var newCosts = {};
         Object.keys(costs).forEach(function (res){
@@ -1989,7 +2012,7 @@ function divineTrialAdjust(costs, offset, wiki){
                 newCosts[res] = costs[res];
             }
             else {
-                newCosts[res] = function(){ return Math.round(costs[res](offset, wiki) * godPenalty('prosperity')); }
+                newCosts[res] = function(){ return Math.round(costs[res](offset, wiki) * (global.race['divine_trial'] ? godPenalty('prosperity') : 1) * exBuildCostMult()); }
             }
         });
         return newCosts;
@@ -3674,7 +3697,8 @@ export function expMod(kind){
         case 'tax': m *= 1 + infLevel('inf_treasury') * 0.02 + (perkLvl('land_limit') + perkLvl('gauntlet')) * 0.01; break;
         case 'growth': m *= 1 + infLevel('inf_fertility') * 0.03 + perkLvl('doomsday') * 0.02 + perkLvl('eden_gate') * 0.03; break;
     }
-    let p = 1;
+    m *= exBonus(kind);
+    let p = exPenalty(kind);
     switch (kind){
         case 'food':
             if (global.race['barren_soil']){ p *= 0.6; }
@@ -4048,7 +4072,10 @@ function knowledgeSafety(costs, c_action, offset, wiki){
 // Without enough prestige a hard challenge can be truly impossible; with it, it is always possible.
 export const expPrestigeReq = {
     gauntlet: 500, land_limit: 1000, dark_ages: 1000, total_collapse: 2500, doomsday: 2500,
-    hell_siege: 5000, eden_gate: 10000, divine_trial: 25000
+    hell_siege: 5000, eden_gate: 10000, divine_trial: 25000,
+    plague: exScenarios.plague.req, endless_night: exScenarios.endless_night.req,
+    iron_rule: exScenarios.iron_rule.req, last_light: exScenarios.last_light.req,
+    abyssal_path: exScenarios.abyssal_path.req, pilgrim_path: exScenarios.pilgrim_path.req
 };
 export function expPrestige(){
     return Math.floor((global.prestige.Plasmid ? global.prestige.Plasmid.count : 0) + (global.prestige.AntiPlasmid ? global.prestige.AntiPlasmid.count : 0));

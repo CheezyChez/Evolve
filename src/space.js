@@ -7556,6 +7556,7 @@ export function ascendLab(hybrid,wiki){
         global.settings.showGalactic = false;
         global.settings.showPortal = false;
         global.settings.showEden = false;
+        global.settings.showOblivion = false;
         global.settings.spaceTabs = 0;
     }
 

@@ -5,6 +5,7 @@ import { vBind } from './../functions.js';
 import { neg_roll_traits } from './../races.js';
 import { tradeRatio } from './../resources.js';
 import { sideMenu, subSideMenu, infoBoxBuilder, getSolarName, createCalcSection } from './functions.js';
+import { exScenarioArt, exMilestoneHTML, exBanner } from './../expansion2.js';
 
 export function challengesPage(content){
     let mainContent = sideMenu('create',content);
@@ -536,6 +537,38 @@ export function challengesPage(content){
             let box = infoBoxBuilder(exp,{ name: 'exp_eden_gate', template: 'challenges', paragraphs: 3, h_level: 2 });
             addAchievements(box,false,['eden_gate']);
             subSideMenu('add',`challenges-gameplay`,'exp_eden_gate',loc('wiki_challenges_exp_eden_gate'));
+        }
+        // Expansion 2: harder scenarios
+        ['plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path'].forEach(function(sc){
+            let box = infoBoxBuilder(exp,{ name: `exp_${sc}`, template: 'challenges', paragraphs: 3, h_level: 2 });
+            box.prepend($(`<div style="float:right;margin-left:.5rem">${exScenarioArt(sc,64)}</div>`));
+            addAchievements(box,false,[sc]);
+            subSideMenu('add',`challenges-gameplay`,`exp_${sc}`,loc(`wiki_challenges_exp_${sc}`));
+        });
+        {
+            let box = infoBoxBuilder(exp,{ name: 'exp_stars', template: 'challenges', paragraphs: 3, h_level: 2 });
+            subSideMenu('add',`challenges-gameplay`,'exp_stars',loc('wiki_challenges_exp_stars'));
+        }
+        {
+            let box = infoBoxBuilder(exp,{ name: 'exp_milestones', template: 'challenges', paragraphs: 2, h_level: 2 });
+            box.append($(exMilestoneHTML(true)));
+            subSideMenu('add',`challenges-gameplay`,'exp_milestones',loc('wiki_challenges_exp_milestones'));
+        }
+        {
+            let box = infoBoxBuilder(exp,{ name: 'exp_abyss', template: 'challenges', paragraphs: 3, h_level: 2 });
+            box.prepend($(exBanner('abyss')));
+            subSideMenu('add',`challenges-gameplay`,'exp_abyss',loc('wiki_challenges_exp_abyss'));
+        }
+        {
+            let box = infoBoxBuilder(exp,{ name: 'exp_gardens', template: 'challenges', paragraphs: 2, h_level: 2 });
+            box.prepend($(exBanner('gardens')));
+            subSideMenu('add',`challenges-gameplay`,'exp_gardens',loc('wiki_challenges_exp_gardens'));
+        }
+        {
+            let box = infoBoxBuilder(exp,{ name: 'exp_oblivion', template: 'challenges', paragraphs: 6, h_level: 2 });
+            box.prepend($(exBanner('oblivion')));
+            addAchievements(box,false,['extinction_event']);
+            subSideMenu('add',`challenges-gameplay`,'exp_oblivion',loc('wiki_challenges_exp_oblivion'));
         }
     }
 

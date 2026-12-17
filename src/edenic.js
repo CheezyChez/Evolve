@@ -11,6 +11,63 @@ import { armyRating, armorCalc, garrisonSize, mercCost, soldierDeath } from './c
 import { govActive } from './governor.js';
 import { races, traits, traitCostMod, racialTrait } from './races.js';
 import { addSmelter } from './industry.js'
+import { exBuildingEffect, exBanner } from './expansion2.js';
+import { extinction, extinctionGains, exResetGains, transcendReset } from './resets.js';
+
+// Expansion: a simple building that gives a passive bonus (see exBuildings in expansion2.js)
+function exB(key, reqs, costs, mult){
+    return {
+        id: `eden-${key}`,
+        title(){ return loc(`ex_${key}_title`); },
+        desc(){ return `<div>${loc(`ex_${key}_title`)}</div><div class="has-text-special">${loc(`ex_${key}_desc`)}</div>`; },
+        reqs: reqs,
+        cost: Object.fromEntries(Object.keys(costs).map(function(res){
+            return [res, function(offset){ return spaceCostMultiplier(key, offset, costs[res], mult || 1.25, 'eden'); }];
+        })),
+        effect(wiki){ return exBuildingEffect(key, wiki); },
+        action(args){
+            if (payCosts($(this)[0])){
+                incrementStruct($(this)[0]);
+                return true;
+            }
+            return false;
+        },
+        struct(){
+            return {
+                d: { count: 0 },
+                p: [key,'eden']
+            };
+        },
+        flair(){ return loc(`ex_${key}_flair`); }
+    };
+}
+// Expansion: a one-time mission that reveals a region
+function exMission(key, reqs, grant, costs, show, cond){
+    return {
+        id: `eden-${key}`,
+        title(){ return loc(`ex_${key}_title`); },
+        desc(){ return `<div>${loc(`ex_${key}_title`)}</div>`; },
+        reqs: reqs,
+        grant: grant,
+        condition(){ return cond ? cond() : true; },
+        queue_complete(){ return global.tech[grant[0]] >= grant[1] ? 0 : 1; },
+        cost: Object.fromEntries(Object.keys(costs).map(function(res){
+            return [res, function(){ return costs[res]; }];
+        })),
+        effect(){ return loc(`ex_${key}_effect`); },
+        action(args){
+            if ((!cond || cond()) && payCosts($(this)[0])){
+                messageQueue(loc(`ex_${key}_result`),'info',false,['progress']);
+                if (show){ show(); }
+                return true;
+            }
+            return false;
+        }
+    };
+}
+function exHas(key, n){
+    return global.eden[key] && global.eden[key].count >= n ? true : false;
+}
 
 const edenicModules = {
     eden_asphodel: {
@@ -1162,6 +1219,10 @@ const edenicModules = {
                 return false;
             }
         },
+        gardens_mission: exMission('gardens_mission', { elysium: 1 }, ['gardens',1],
+            { Money: 15000000000, Asphodel_Powder: 25000, Bolognium: 5000000 },
+            function(){ global.settings.eden['gardens'] = true; },
+            function(){ return global.tech['elysium'] >= 6 || global.race['pilgrim_path'] ? true : false; }),
         fire_support_base: {
             id: 'eden-fire_support_base',
             title: loc('eden_fire_support_base_title'),
@@ -2072,6 +2133,33 @@ const edenicModules = {
                 return false;
             }
         },
+        breach_veil: {
+            id: 'eden-breach_veil',
+            title(){ return loc('ex_breach_veil_title'); },
+            desc(){ return `<div>${loc('ex_breach_veil_title')}</div><div class="has-text-danger">${loc('ex_breach_veil_warn')}</div>`; },
+            reqs: { palace: 5 },
+            grant: ['oblivion',1],
+            condition(){ return !global.tech['oblivion'] && !global.race['pilgrim_path'] && !(global.eden['apotheosis'] && global.eden.apotheosis.count > 0); },
+            queue_complete(){ return global.tech['oblivion'] ? 0 : 1; },
+            no_queue(){ return true; },
+            cost: {
+                Money(){ return 60000000000; },
+                Neutronium(){ return 50000000; },
+                Orichalcum(){ return 50000000; },
+                Soul_Gem(){ return 500; }
+            },
+            effect(){ return `<div>${loc('ex_breach_veil_effect')}</div><div class="has-text-danger">${loc('ex_breach_veil_warn')}</div>`; },
+            action(args){
+                if (!global.tech['oblivion'] && payCosts($(this)[0])){
+                    global.settings['showOblivion'] = true;
+                    global.settings.eden['threshold'] = true;
+                    messageQueue(loc('ex_breach_veil_result'),'danger',false,['progress']);
+                    return true;
+                }
+                return false;
+            },
+            flair(){ return loc('ex_breach_veil_flair'); }
+        },
         throne: {
             id: 'eden-throne',
             title(){ return loc('eden_abandoned_throne_title'); },
@@ -2162,7 +2250,7 @@ const edenicModules = {
             desc: loc('eden_apotheosis'),
             reqs: { palace: 7 },
             condition(){
-                return global.eden.hasOwnProperty('apotheosis') && global.eden.apotheosis.count === 0;
+                return global.eden.hasOwnProperty('apotheosis') && global.eden.apotheosis.count === 0 && !global.tech['oblivion'];
             },
             queue_complete(){ return 0; },
             no_multi: true,
@@ -2314,7 +2402,193 @@ const edenicModules = {
             flair(){ return loc(`eden_tomb_flair`); }
         }
     }
+    ,
+    eden_gardens: {
+        info: {
+            name(){ return loc('ex_gardens_name'); },
+            desc(){ return loc('ex_gardens_desc'); },
+            prop(){ return exBanner('gardens'); }
+        },
+        seraph_choir: exB('seraph_choir', { gardens: 1 }, { Money: 3000000000, Asphodel_Powder: 3000, Stanene: 20000000 }),
+        garden_plenty: exB('garden_plenty', { gardens: 1 }, { Money: 2500000000, Asphodel_Powder: 2000, Adamantite: 15000000 }),
+        halo_library: exB('halo_library', { gardens: 1 }, { Money: 4000000000, Bolognium: 6000000, Stanene: 25000000 }),
+        cradle_souls: exB('cradle_souls', { gardens: 1 }, { Money: 3500000000, Asphodel_Powder: 4000, Soul_Gem: 5 }, 1.22),
+        sky_treasury: exB('sky_treasury', { gardens: 1 }, { Money: 5000000000, Bolognium: 8000000, Adamantite: 20000000 }),
+        stairway: {
+            id: 'eden-stairway',
+            title(){ return loc('ex_stairway_title'); },
+            desc(){ return `<div>${loc('ex_stairway_title')}</div><div class="has-text-special">${loc('requires_segments',[40])}</div>`; },
+            reqs: { gardens: 1 },
+            condition(){ return global.race['pilgrim_path'] ? true : false; },
+            queue_size: 5,
+            queue_complete(){ return 40 - (global.eden['stairway'] ? global.eden.stairway.count : 0); },
+            cost: {
+                Money(offset){ return ((offset || 0) + (global.eden['stairway'] ? global.eden.stairway.count : 0)) < 40 ? 8000000000 : 0; },
+                Asphodel_Powder(offset){ return ((offset || 0) + (global.eden['stairway'] ? global.eden.stairway.count : 0)) < 40 ? 4000 : 0; },
+                Bolognium(offset){ return ((offset || 0) + (global.eden['stairway'] ? global.eden.stairway.count : 0)) < 40 ? 10000000 : 0; },
+                Stanene(offset){ return ((offset || 0) + (global.eden['stairway'] ? global.eden.stairway.count : 0)) < 40 ? 30000000 : 0; },
+            },
+            effect(wiki){
+                let count = (wiki?.count ?? 0) + (global.eden['stairway'] ? global.eden.stairway.count : 0);
+                if (count >= 40){
+                    return `<div>${loc('ex_stairway_done')}</div>`;
+                }
+                return `<div>${loc('ex_stairway_effect')}</div><div class="has-text-special">${loc('space_dwarf_collider_effect2',[40 - count])}</div>`;
+            },
+            action(args){
+                let count = global.eden['stairway'] ? global.eden.stairway.count : 0;
+                if (count < 40 && payCosts($(this)[0])){
+                    incrementStruct($(this)[0]);
+                    if (global.eden.stairway.count >= 40){
+                        global.tech['gardens'] = 2;
+                        messageQueue(loc('ex_stairway_result'),'special',false,['progress']);
+                        renderEdenic();
+                    }
+                    return true;
+                }
+                return false;
+            },
+            struct(){
+                return {
+                    d: { count: 0 },
+                    p: ['stairway','eden']
+                };
+            },
+            flair(){ return loc('ex_stairway_flair'); }
+        },
+        transcend: {
+            id: 'eden-transcend',
+            title(){ return loc('ex_transcend_title'); },
+            desc(){ return `<div>${loc('ex_transcend_title')}</div><div class="has-text-danger">${loc('ex_extinction_warn')}</div>`; },
+            reqs: { gardens: 2 },
+            condition(){ return global.race['pilgrim_path'] ? true : false; },
+            queue_complete(){ return 0; },
+            no_multi: true,
+            cost: {},
+            effect(wiki){
+                if (wiki){ return loc('ex_transcend_effect'); }
+                return `<div>${loc('ex_transcend_effect')}</div>${exProjection('transcend')}`;
+            },
+            action(args){
+                if ((global.race['pilgrim_path'] ? true : false) && payCosts($(this)[0])){
+                    transcendReset();
+                    return true;
+                }
+                return false;
+            },
+            flair(){ return loc('ex_transcend_flair'); }
+        }
+    },
+    obl_threshold: {
+        info: {
+            name(){ return loc('ex_threshold_name'); },
+            desc(){ return loc('ex_threshold_desc'); },
+            prop(){ return exBanner('oblivion'); }
+        },
+        void_anchor: exB('void_anchor', { oblivion: 1 }, { Money: 5000000000, Neutronium: 5000000, Orichalcum: 6000000 }),
+        gaze_void: exMission('gaze_void', { oblivion: 1 }, ['oblivion',2],
+            { Money: 40000000000, Asphodel_Powder: 40000 },
+            function(){ global.settings.eden['wastes'] = true; },
+            function(){ return exHas('void_anchor', 10); })
+    },
+    obl_wastes: {
+        info: {
+            name(){ return loc('ex_wastes_name'); },
+            desc(){ return loc('ex_wastes_desc'); }
+        },
+        entropy_siphon: exB('entropy_siphon', { oblivion: 2 }, { Money: 8000000000, Orichalcum: 10000000, Stanene: 40000000 }),
+        bone_cathedral: exB('bone_cathedral', { oblivion: 2 }, { Money: 7000000000, Neutronium: 8000000, Soul_Gem: 20 }, 1.22),
+        heart_expedition: exMission('heart_expedition', { oblivion: 2 }, ['oblivion',3],
+            { Money: 80000000000, Neutronium: 60000000, Orichalcum: 60000000 },
+            function(){ global.settings.eden['heart'] = true; },
+            function(){ return exHas('entropy_siphon', 5) && exHas('bone_cathedral', 5); })
+    },
+    obl_heart: {
+        info: {
+            name(){ return loc('ex_heart_name'); },
+            desc(){ return loc('ex_heart_desc'); },
+            prop(){ return exBanner('extinction'); }
+        },
+        doom_engine: {
+            id: 'eden-doom_engine',
+            title(){ return loc('ex_doom_engine_title'); },
+            desc(wiki){
+                return `<div>${loc('ex_doom_engine_title')}</div><div class="has-text-special">${loc('requires_segments',[50])}</div>`;
+            },
+            reqs: { oblivion: 3 },
+            queue_size: 5,
+            queue_complete(){ return 50 - (global.eden['doom_engine'] ? global.eden.doom_engine.count : 0); },
+            cost: {
+                Money(offset){ return ((offset || 0) + (global.eden['doom_engine'] ? global.eden.doom_engine.count : 0)) < 50 ? 10000000000 : 0; },
+                Neutronium(offset){ return ((offset || 0) + (global.eden['doom_engine'] ? global.eden.doom_engine.count : 0)) < 50 ? 20000000 : 0; },
+                Orichalcum(offset){ return ((offset || 0) + (global.eden['doom_engine'] ? global.eden.doom_engine.count : 0)) < 50 ? 20000000 : 0; },
+                Asphodel_Powder(offset){ return ((offset || 0) + (global.eden['doom_engine'] ? global.eden.doom_engine.count : 0)) < 50 ? 5000 : 0; }
+            },
+            effect(wiki){
+                let count = (wiki?.count ?? 0) + (global.eden['doom_engine'] ? global.eden.doom_engine.count : 0);
+                if (count >= 50){
+                    return `<div>${loc('ex_doom_engine_done')}</div>`;
+                }
+                return `<div>${loc('ex_doom_engine_effect')}</div><div class="has-text-special">${loc('space_dwarf_collider_effect2',[50 - count])}</div>`;
+            },
+            action(args){
+                let count = global.eden['doom_engine'] ? global.eden.doom_engine.count : 0;
+                if (count < 50 && payCosts($(this)[0])){
+                    incrementStruct($(this)[0]);
+                    if (global.eden.doom_engine.count >= 50){
+                        global.tech['oblivion'] = 4;
+                        messageQueue(loc('ex_doom_engine_result'),'danger',false,['progress']);
+                        renderEdenic();
+                    }
+                    return true;
+                }
+                return false;
+            },
+            struct(){
+                return {
+                    d: { count: 0 },
+                    p: ['doom_engine','eden']
+                };
+            },
+            flair(){ return loc('ex_doom_engine_flair'); }
+        },
+        extinction: {
+            id: 'eden-extinction',
+            title(){ return loc('ex_extinction_title'); },
+            desc(){ return `<div>${loc('ex_extinction_title')}</div><div class="has-text-danger">${loc('ex_extinction_warn')}</div>`; },
+            reqs: { oblivion: 4 },
+            queue_complete(){ return 0; },
+            no_multi: true,
+            cost: {},
+            effect(wiki){
+                if (wiki){ return loc('ex_extinction_effect'); }
+                return `<div>${loc('ex_extinction_effect')}</div>${extinctionProjection()}`;
+            },
+            action(args){
+                if (global.tech['oblivion'] >= 4 && payCosts($(this)[0])){
+                    extinction();
+                    return true;
+                }
+                return false;
+            },
+            flair(){ return loc('ex_extinction_flair'); }
+        }
+    }
 };
+
+export function extinctionProjection(){
+    return exProjection('extinction');
+}
+export function exProjection(type){
+    let gains = exResetGains(type);
+    let plasmidType = global.race.universe === 'antimatter' ? loc('resource_AntiPlasmid_name') : loc('resource_Plasmid_name');
+    let line = function(v, name){ return `<div class="has-text-advanced">${loc('interstellar_ascension_trigger_effect2',[v,name])}</div>`; };
+    let out = line(gains.plasmid, plasmidType) + line(gains.phage, loc('resource_Phage_name'));
+    if (gains.supercoiled){ out += line(gains.supercoiled, loc('resource_Supercoiled_plural_name')); }
+    if (gains.harmony){ out += line(gains.harmony, loc('resource_Harmony_name')); }
+    if (gains.artifact){ out += line(gains.artifact, loc('resource_Artifact_name')); }
+    return out;
+}
 
 export function apotheosisProjection(){
     let gains = calcPrestige('apotheosis');
@@ -2344,6 +2618,25 @@ export function checkEdenRequirements(region,tech){
 }
 
 export function renderEdenic(){
+    renderEdenMain();
+    renderOblivion();
+}
+
+// Expansion: the Oblivion tab shows the obl_ regions of edenicModules (they live in global.eden)
+export function renderOblivion(){
+    if (!global.settings.tabLoad && (global.settings.civTabs !== 1 || global.settings.spaceTabs !== 8)){
+        return;
+    }
+    let parent = $('#oblivion');
+    clearElement(parent);
+    parent.append($(`<h2 class="is-sr-only">${loc('ex_tab_oblivion')}</h2>`));
+    if (!global.tech['oblivion']){
+        return;
+    }
+    renderRegions(parent, function(region){ return region.startsWith('obl_'); }, 'oblivion');
+}
+
+function renderEdenMain(){
     if (!global.settings.tabLoad && (global.settings.civTabs !== 1 || global.settings.spaceTabs !== 7)){
         return;
     }
@@ -2353,9 +2646,15 @@ export function renderEdenic(){
     if (!global.tech['edenic'] || global.tech.edenic < 3){
         return;
     }
+    renderRegions(parent, function(region){ return !region.startsWith('obl_'); }, 'eden');
+}
 
+function renderRegions(parent, include, tab){
     Object.keys(edenicModules).forEach(function (region){
-        let show = region.replace("eden_","");
+        if (!include(region)){
+            return;
+        }
+        let show = region.replace("eden_","").replace("obl_","");
         if (global.settings.eden[`${show}`]){
             let name = typeof edenicModules[region].info.name === 'string' ? edenicModules[region].info.name : edenicModules[region].info.name();
             
@@ -2415,7 +2714,10 @@ export function renderEdenic(){
             Object.keys(edenicModules[region]).forEach(function (tech){
                 if (tech !== 'info' && checkRequirements(edenicModules,region,tech)){
                     let c_action = edenicModules[region][tech];
-                    setAction(c_action,'eden',tech);
+                    if (tab === 'oblivion'){
+                        c_action['region'] = 'eden';
+                    }
+                    setAction(c_action,tab,tech);
                 }
             });
         }

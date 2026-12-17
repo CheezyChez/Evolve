@@ -4,6 +4,7 @@ import { races, planetTraits } from './races.js';
 import { unlockAchieve, unlockFeat, checkAchievements, universeAffix, alevel } from './achieve.js';
 import { trialUnseal } from './functions.js';
 import { perkRank } from './functions.js';
+import { exStarGain } from './expansion2.js';
 
 // Mutual Assured Destruction
 export function warhead(){
@@ -850,6 +851,121 @@ export function apotheosis(){
     window.location.reload();
 }
 
+// Expansion: Extinction (end of the Oblivion section, which locks you out of Apotheosis)
+// type: 'extinction' (Oblivion), 'abyssal' (Abyssal Path ending) or 'transcend' (Pilgrim's Path ending)
+export function exResetGains(type){
+    let base = calcPrestige('descend');
+    let stars = exStarGain(alevel());
+    let micro = global.race.universe === 'micro';
+    let sc = micro ? stars ** 2 : stars ** 3;
+    switch (type){
+        case 'abyssal':
+            return {
+                plasmid: Math.round(base.plasmid * 1.5), phage: Math.round(base.phage * 1.5),
+                supercoiled: 0, harmony: 0,
+                artifact: micro ? 1 : Math.floor(stars) + 2, pdebt: base.pdebt || 0
+            };
+        case 'transcend':
+            return {
+                plasmid: base.plasmid, phage: base.phage,
+                supercoiled: Math.round(sc * 1.25), harmony: +(stars * (micro ? 0.4 : 1.5)).toFixed(2),
+                artifact: 0, pdebt: base.pdebt || 0
+            };
+        default:
+            return {
+                plasmid: Math.round(base.plasmid * 1.25), phage: Math.round(base.phage * 1.25),
+                supercoiled: Math.round(sc * 1.5), harmony: +(stars * (micro ? 0.25 : 1)).toFixed(2),
+                artifact: micro ? 1 : Math.max(1, Math.floor(stars)), pdebt: base.pdebt || 0
+            };
+    }
+}
+export function extinctionGains(){
+    return exResetGains('extinction');
+}
+export function extinction(){
+    exReset('extinction');
+}
+export function abyssalReset(){
+    exReset('abyssal');
+}
+export function transcendReset(){
+    exReset('transcend');
+}
+
+function exReset(type){
+    clearSavedMessages();
+
+    expansionChallengeCheck(type);
+    tagEvent('reset',{
+        'end': type
+    });
+
+    let god = global.race.species;
+    let old_god = global.race.gods;
+    let orbit = global.city.calendar.orbit;
+    let biome = global.city.biome;
+    let atmo = global.city.ptrait;
+    let geo = global.city.geology;
+
+    let gains = exResetGains(type);
+
+    let statKey = type === 'extinction' ? 'extinction' : `ex_${type}`;
+    global.stats[statKey] = (global.stats[statKey] || 0) + 1;
+    updateResetStats();
+
+    if (global.race.universe === 'antimatter'){
+        global.prestige.AntiPlasmid.count += gains.plasmid;
+        global.stats.antiplasmid += gains.plasmid;
+    }
+    else {
+        global.prestige.Plasmid.count += gains.plasmid;
+        global.stats.plasmid += gains.plasmid;
+    }
+    global.stats.pdebt = gains.pdebt;
+    global.prestige.Phage.count += gains.phage;
+    global.stats.phage += gains.phage;
+    global.prestige.Supercoiled.count += gains.supercoiled;
+    global.stats.supercoiled += gains.supercoiled;
+    global.prestige.Harmony.count = +(global.prestige.Harmony.count + gains.harmony).toFixed(2);
+    global.stats.harmony = +(global.stats.harmony + gains.harmony).toFixed(2);
+    global.prestige.Artifact.count += gains.artifact;
+    global.stats.artifact += gains.artifact;
+
+    if (type === 'extinction'){
+        unlockAchieve('extinction_event');
+    }
+    unlockAchieve(`extinct_${global.race.species}`);
+    checkAchievements();
+
+    let srace = global.race.hasOwnProperty('srace') ? global.race.srace : false;
+    let corruption = global.race.hasOwnProperty('corruption') && global.race.corruption > 1 ? global.race.corruption - 1 : 0;
+    global['race'] = {
+        species : 'protoplasm',
+        gods: god,
+        old_gods: old_god,
+        universe: global.race.universe,
+        seeded: false,
+        seed: Math.floor(seededRandom(10000)),
+        ascended: global.race.hasOwnProperty('ascended') ? global.race.ascended : false,
+    };
+    if (corruption > 0){
+        global.race['corruption'] = corruption;
+    }
+    if (srace){
+        global.race['srace'] = srace;
+    }
+
+    resetCommon({
+        orbit: orbit,
+        biome: biome,
+        ptrait: atmo,
+        geology: geo
+    });
+
+    save.setItem('evolved',LZString.compressToUTF16(JSON.stringify(global)));
+    window.location.reload();
+}
+
 // Terraform
 export function terraform(planet){
     clearSavedMessages();
@@ -1377,7 +1493,7 @@ function grandDeathTour(type){
 // Expansion challenges: which resets complete which challenge
 const expansionResetTier = {
     'mad': 1, 'bioseed': 2, 'cataclysm': 2, 'blackhole': 3, 'vacuum': 3, 'terraform': 3,
-    'ascend': 4, 'ai apocalypse': 4, 'matrix': 4, 'retired': 4, 'descension': 5, 'eden': 5, 'apotheosis': 6
+    'ascend': 4, 'ai apocalypse': 4, 'matrix': 4, 'retired': 4, 'descension': 5, 'eden': 5, 'apotheosis': 6, 'extinction': 6, 'abyssal': 5, 'transcend': 6
 };
 function expansionChallengeCheck(type){
     if (type === 'apotheosis'){
@@ -1396,7 +1512,13 @@ function expansionChallengeCheck(type){
         doomsday: type === 'ascend' && global.stats.days <= 2000,
         total_collapse: type === 'ascend',
         hell_siege: type === 'descension',
-        eden_gate: type === 'apotheosis'
+        eden_gate: type === 'apotheosis',
+        plague: type === 'blackhole',
+        endless_night: type === 'ascend',
+        iron_rule: type === 'descension',
+        last_light: type === 'extinction',
+        abyssal_path: type === 'abyssal',
+        pilgrim_path: type === 'transcend'
     };
     Object.keys(done).forEach(function(c){
         if (global.race[c] && done[c]){

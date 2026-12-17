@@ -47,7 +47,7 @@ and new challenge/achievement data is included in the code.
 - Interstellar and beyond are not limited.
 
 ## New challenge genes (10 DNA toggles) and 9 star levels
-Slow Breeding (pop growth -50%), Weak Army (army -25%), Tax Evasion (taxes -30%), Dull Minds (Knowledge costs +25%), **Trial of the Gods** (unlocked by an Apotheosis in the current universe -- any universe also counts for standard; the Divine-star gene and the hardest gene in the game; turning it on switches on every other gene, and turning any of them off ends the Trial; only Divine (10-star) achievements count -- all other perks and Mastery are off, so the first Trial has no perks; other achievements are hidden during the run and return at the next reset; all build costs +50%, Knowledge x2, storage -50%, food -40%, taxes -40%, army -30%, pop growth -30%, max morale -25).
+Slow Breeding (pop growth -50%), Weak Army (army -25%), Tax Evasion (taxes -30%), Dull Minds (Knowledge costs +25%), **Trial of the Gods** (available to everyone with challenge genes; the Divine-star gene and the hardest gene in the game; turning it on switches on every other gene, and turning any of them off ends the Trial; only Divine (10-star) achievements count -- all other perks and Mastery are off, so the first Trial has no perks; other achievements are hidden during the run and return at the next reset; all build costs +50%, Knowledge x2, storage -50%, food -40%, taxes -40%, army -30%, pop growth -30%, max morale -25).
 Each adds a star level, like the original genes: up to **10 stars** (Basic, Plain, Bronze, Silver, Gold,
 Platinum, Diamond, Mythic, Cosmic, **Divine**), with new star colors for 6-10.
 - Stars 6-10 count toward Mastery (the original counted at most 5 per achievement).
@@ -119,3 +119,14 @@ Only resets every run can reach are used (Vacuum Collapse, Terraform and the Tru
 - New main tab, "Map" (src/civmap.js, tab index 10). Overview star map, plus a home-planet view that sorts city buildings into sectors (Residential, Commercial, Trade, Science, Industrial, Utility, Military, Outskirts). There are also sub-tabs for Space, Interstellar, Andromeda, Hell, Tau Ceti and Eden, each split by planet or region.
 - Counts update live. The map redraws once a game day when a new kind of building or region appears.
 - Save Editor (save-editor.html, linked in the bottom bar next to Wiki): decodes an LZ-String Base64 export, edits prestige/resources/raw JSON, re-encodes.
+
+## Version 2.1.0 (src/expansion2.js)
+- Trial of the Gods: trialUnlocked() always true.
+- Scenarios (exScenarios, 's' type in advancedChallengeList, exclusive with the others): plague (growth x0.4, food x0.8, citizens die; Black Hole), endless_night (food x0.5, storage x0.8, morale cap -15; Ascension), iron_rule (tax x0.5, army x0.7, Knowledge x1.5; Demonic Infusion), last_light (build costs x1.3, Knowledge x2, storage x0.6, growth x0.6; Extinction).
+- Alternative paths: abyssal_path (interstellar-/galaxy- costs x2, Abyss early + cheap, Abyss buildings cap x2 / +50%, Abyssal Throne 40 seg -> Claim the Abyss = 'abyssal' reset), pilgrim_path (portal- costs x2 except Abyss, no Breach, Gardens at elysium 1, Garden buildings cap x2 / +50%, Stairway to Heaven 40 seg -> Transcend = 'transcend' reset). exPathAdjust in adjustCosts.
+- Resets: exReset(type) in resets.js; gains in exResetGains (extinction / abyssal / transcend). Stats: extinction, ex_abyssal, ex_transcend.
+- Hell: prtl_abyss region (settings.portal.abyss, tech abyss 1-3), mission in prtl_fortress. Eden: eden_gardens (settings.eden.gardens, tech gardens 1-2), mission in eden_elysium.
+- Oblivion: obl_threshold/obl_wastes/obl_heart regions inside edenicModules (stored in global.eden), rendered by renderOblivion() into spaceTabs 8 (#oblivion, settings.showOblivion). breach_veil in eden_palace (palace 5) sets tech oblivion 1; apotheosis condition needs !tech.oblivion. Doom Engine 50 segments -> oblivion 4 -> Extinction.
+- Bonuses: exBonus(kind) (perks, milestones, buildings) multiplied into expMod; exPenalty(kind) for scenarios; exMoraleBonus in morale cap; exRewardMult in challenge_multiplier.
+- Stars: pr_gain = exStarGain(alevel) (5 + 0.4 per star above 5); plasmid cap uses exCapStars.
+- Milestones: exMilestones (computed from stats, so permanent), shown at the bottom of the Perks tab and in the wiki; off during Trial of the Gods.

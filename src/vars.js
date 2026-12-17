@@ -1269,7 +1269,7 @@ if (convertVersion(global['version']) < 104009){
 
 
 
-global['version'] = '2.0.3';
+global['version'] = '2.1.0';
 delete global['revision'];
 delete global['beta'];
 
@@ -2297,15 +2297,15 @@ function setRegionStates(reset){
             'showCiv','showCity','showIndustry','showPowerGrid','showMechLab','showShipYard',
             'showResearch','showCivic','showMil','showResources','showMarket','showStorage',
             'showGenetics','showSpace','showDeep','showGalactic','showPortal','showEden','showOuter',
-            'showTau','showEjector','showCargo','showAlchemy','showGovernor','arpa','showPsychic','showWish','showTrial'
+            'showTau','showEjector','showCargo','showAlchemy','showGovernor','arpa','showPsychic','showWish','showTrial','showOblivion'
         ],
         space: [
             'moon','red','hell','sun','gas','gas_moon','belt','dwarf','alpha','proxima',
             'nebula','neutron','blackhole','sirius','stargate','gateway','gorddon',
             'alien1','alien2','chthonian','titan','enceladus','triton','eris','kuiper'
         ],
-        portal: ['fortress','badlands','pit','ruins','gate','lake','spire','wasteland'],
-        eden: ['asphodel','elysium','isle','palace'],
+        portal: ['fortress','badlands','pit','ruins','gate','lake','spire','wasteland','abyss'],
+        eden: ['asphodel','elysium','isle','palace','gardens','threshold','wastes','heart'],
         tau: ['home','red','roid','gas','gas2','star']
     };
     

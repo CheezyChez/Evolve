@@ -431,6 +431,12 @@ export function loadTab(tab){
                             <span aria-hidden="true">{{ 'tab_eden' | label }}</span>
                         </template>
                     </b-tab-item>
+                    <b-tab-item id="oblivion" :visible="s.showOblivion">
+                        <template slot="header">
+                            <h2 class="is-sr-only">{{ 'ex_tab_oblivion' | label }}</h2>
+                            <span aria-hidden="true">{{ 'ex_tab_oblivion' | label }}</span>
+                        </template>
+                    </b-tab-item>
                 </b-tabs>`);
                 vBind({
                     el: `#mTabCivil`,
@@ -448,6 +454,7 @@ export function loadTab(tab){
                                 clearElement($(`#outerSol`));
                                 clearElement($(`#tauCeti`));
                                 clearElement($(`#eden`));
+                                clearElement($(`#oblivion`));
                                 switch (tab){
                                     case 0:
                                         drawCity();
@@ -465,6 +472,7 @@ export function loadTab(tab){
                                         renderTauCeti();
                                         break;
                                     case 7:
+                                    case 8:
                                         renderEdenic();
                                         break;
                                 }

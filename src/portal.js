@@ -18,6 +18,37 @@ import { defineIndustry, addSmelter } from './industry.js';
 import { arpa } from './arpa.js';
 import { jobName } from './jobs.js';
 import { perkRank } from './functions.js';
+import { exBuildingEffect, exBanner } from './expansion2.js';
+import { exProjection } from './edenic.js';
+import { abyssalReset } from './resets.js';
+
+// Expansion: a simple Hell building that gives a passive bonus (see exBuildings in expansion2.js)
+function exP(key, reqs, costs){
+    return {
+        id: `portal-${key}`,
+        title(){ return loc(`ex_${key}_title`); },
+        desc(){ return `<div>${loc(`ex_${key}_title`)}</div><div class="has-text-special">${loc(`ex_${key}_desc`)}</div>`; },
+        reqs: reqs,
+        cost: Object.fromEntries(Object.keys(costs).map(function(res){
+            return [res, function(offset){ return spaceCostMultiplier(key, offset, costs[res], 1.25, 'portal'); }];
+        })),
+        effect(wiki){ return exBuildingEffect(key, wiki); },
+        action(args){
+            if (payCosts($(this)[0])){
+                incrementStruct($(this)[0]);
+                return true;
+            }
+            return false;
+        },
+        struct(){
+            return {
+                d: { count: 0 },
+                p: [key,'portal']
+            };
+        },
+        flair(){ return loc(`ex_${key}_flair`); }
+    };
+}
 
 const fortressModules = {
     prtl_fortress: {
@@ -30,6 +61,29 @@ const fortressModules = {
                     repair *= 0.95 ** p_on['repair_droid'];
                 }
                 return Math.round(repair);
+            }
+        },
+        abyss_mission: {
+            id: 'portal-abyss_mission',
+            title(){ return loc('ex_abyss_mission_title'); },
+            desc(){ return loc('ex_abyss_mission_title'); },
+            reqs: { portal: 2 },
+            grant: ['abyss',1],
+            condition(){ return global.tech['portal'] >= 4 || global.race['abyssal_path'] ? true : false; },
+            queue_complete(){ return global.tech['abyss'] ? 0 : 1; },
+            cost: {
+                Money(){ return global.race['abyssal_path'] ? 50000000 : 250000000; },
+                Infernite(){ return global.race['abyssal_path'] ? 500 : 50000; },
+                Oil(){ return global.race['abyssal_path'] ? 250000 : 1000000; }
+            },
+            effect(){ return loc('ex_abyss_mission_effect'); },
+            action(args){
+                if (payCosts($(this)[0])){
+                    global.settings.portal['abyss'] = true;
+                    messageQueue(loc('ex_abyss_mission_result'),'info',false,['progress','hell']);
+                    return true;
+                }
+                return false;
             }
         },
         turret: {
@@ -3622,6 +3676,104 @@ const fortressModules = {
                 };
             },
         },
+    }
+    ,
+    prtl_abyss: {
+        info: {
+            name(){ return loc('ex_abyss_name'); },
+            desc(){ return loc('ex_abyss_desc'); },
+            prop(){ return exBanner('abyss'); }
+        },
+        brimstone_forge: exP('brimstone_forge', { abyss: 1 }, { Money: 150000000, Infernite: 25000, Adamantite: 400000 }),
+        soul_archive: exP('soul_archive', { abyss: 1 }, { Money: 200000000, Stanene: 600000, Graphene: 500000 }),
+        infernal_vault: exP('infernal_vault', { abyss: 1 }, { Money: 120000000, Iridium: 800000, Nano_Tube: 300000 }),
+        abyss_depths: {
+            id: 'portal-abyss_depths',
+            title(){ return loc('ex_abyss_depths_title'); },
+            desc(){ return loc('ex_abyss_depths_title'); },
+            reqs: { abyss: 1 },
+            grant: ['abyss',2],
+            queue_complete(){ return global.tech['abyss'] >= 2 ? 0 : 1; },
+            cost: {
+                Money(){ return 750000000; },
+                Infernite(){ return 120000; },
+                Adamantite(){ return 2500000; }
+            },
+            effect(){ return loc('ex_abyss_depths_effect'); },
+            action(args){
+                if (payCosts($(this)[0])){
+                    messageQueue(loc('ex_abyss_depths_result'),'info',false,['progress','hell']);
+                    return true;
+                }
+                return false;
+            }
+        },
+        demon_granary: exP('demon_granary', { abyss: 2 }, { Money: 250000000, Infernite: 40000, Graphene: 900000 }),
+        torment_exchange: exP('torment_exchange', { abyss: 2 }, { Money: 300000000, Adamantite: 1200000, Iridium: 1500000 }),
+        abyssal_throne: {
+            id: 'portal-abyssal_throne',
+            title(){ return loc('ex_abyssal_throne_title'); },
+            desc(){ return `<div>${loc('ex_abyssal_throne_title')}</div><div class="has-text-special">${loc('requires_segments',[40])}</div>`; },
+            reqs: { abyss: 2 },
+            condition(){ return global.race['abyssal_path'] ? true : false; },
+            queue_size: 5,
+            queue_complete(){ return 40 - (global.portal['abyssal_throne'] ? global.portal.abyssal_throne.count : 0); },
+            cost: {
+                Money(offset){ return ((offset || 0) + (global.portal['abyssal_throne'] ? global.portal.abyssal_throne.count : 0)) < 40 ? 2500000000 : 0; },
+                Infernite(offset){ return ((offset || 0) + (global.portal['abyssal_throne'] ? global.portal.abyssal_throne.count : 0)) < 40 ? 250000 : 0; },
+                Adamantite(offset){ return ((offset || 0) + (global.portal['abyssal_throne'] ? global.portal.abyssal_throne.count : 0)) < 40 ? 8000000 : 0; },
+                Stanene(offset){ return ((offset || 0) + (global.portal['abyssal_throne'] ? global.portal.abyssal_throne.count : 0)) < 40 ? 8000000 : 0; },
+            },
+            effect(wiki){
+                let count = (wiki?.count ?? 0) + (global.portal['abyssal_throne'] ? global.portal.abyssal_throne.count : 0);
+                if (count >= 40){
+                    return `<div>${loc('ex_abyssal_throne_done')}</div>`;
+                }
+                return `<div>${loc('ex_abyssal_throne_effect')}</div><div class="has-text-special">${loc('space_dwarf_collider_effect2',[40 - count])}</div>`;
+            },
+            action(args){
+                let count = global.portal['abyssal_throne'] ? global.portal.abyssal_throne.count : 0;
+                if (count < 40 && payCosts($(this)[0])){
+                    incrementStruct($(this)[0]);
+                    if (global.portal.abyssal_throne.count >= 40){
+                        global.tech['abyss'] = 3;
+                        messageQueue(loc('ex_abyssal_throne_result'),'special',false,['progress']);
+                        renderFortress();
+                    }
+                    return true;
+                }
+                return false;
+            },
+            struct(){
+                return {
+                    d: { count: 0 },
+                    p: ['abyssal_throne','portal']
+                };
+            },
+            flair(){ return loc('ex_abyssal_throne_flair'); }
+        },
+        claim_abyss: {
+            id: 'portal-claim_abyss',
+            title(){ return loc('ex_claim_abyss_title'); },
+            desc(){ return `<div>${loc('ex_claim_abyss_title')}</div><div class="has-text-danger">${loc('ex_extinction_warn')}</div>`; },
+            reqs: { abyss: 3 },
+            condition(){ return global.race['abyssal_path'] ? true : false; },
+            queue_complete(){ return 0; },
+            no_multi: true,
+            cost: {},
+            effect(wiki){
+                if (wiki){ return loc('ex_claim_abyss_effect'); }
+                return `<div>${loc('ex_claim_abyss_effect')}</div>${exProjection('abyssal')}`;
+            },
+            action(args){
+                if ((global.race['abyssal_path'] ? true : false) && payCosts($(this)[0])){
+                    abyssalReset();
+                    return true;
+                }
+                return false;
+            },
+            flair(){ return loc('ex_claim_abyss_flair'); }
+        }
     }
 };
 
