@@ -109,3 +109,12 @@ Only resets every run can reach are used (Vacuum Collapse, Terraform and the Tru
 - Scenario achievements (scenarioAchieves) get their rank from origAlevel(): original genes only, max 5.
 - perkLvl (new challenge perks): min(l,5), +5 at 10 stars (double).
 - Version 2.0.2; the version popup changelog shows all 2.x versions in a scrollable box.
+
+## Time Speed (Settings)
+- Settings → Time Speed: Off (1x) or 2x–10x. A chosen speed lasts forever while the game is open, and it overrides offline accelerated time. Banked offline time is saved for when the speed is set back to Off.
+- 2x is free. Each faster speed is bought once with Plasmids (Anti-Plasmids in the Antimatter universe) and stays unlocked through resets: 3x 50, 4x 500, 5x 5,000, 6x 10,000, 7x 25,000, 8x 50,000, 9x 100,000, 10x 500,000.
+- Saved in `settings.tspeed` and `stats.tspeed_max`. Code: `tspeed*` in src/functions.js, used by `loopTimers()`.
+
+## Map tab
+- New main tab, "Map" (src/civmap.js, tab index 10). Overview star map, plus a home-planet view that sorts city buildings into sectors (Residential, Commercial, Trade, Science, Industrial, Utility, Military, Outskirts). There are also sub-tabs for Space, Interstellar, Andromeda, Hell, Tau Ceti and Eden, each split by planet or region.
+- Counts update live. The map redraws once a game day when a new kind of building or region appears.

@@ -3,6 +3,16 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `2.0.3`,
+        date: `12/16/2026`,
+        changes: [
+            `Time Speed (Settings): run the game at 2x for free, or buy 3x up to 10x once with Plasmids (Anti-Plasmids in the Antimatter universe). The speed you pick stays on and overrides offline accelerated time, which is saved for later.`,
+            `New Map tab: a star map of everywhere you have built, plus a view of your home planet split into sectors, and views for Space, Interstellar, Andromeda, Hell, Tau Ceti and the Edenic Realm.`,
+            `Fixed: God Stone data no longer overwrites the gods your species worships (this broke Fanaticism and some temple text). Older saves are repaired on load.`,
+            `The bottom bar now says Fan Fork of Evolve and only links to the Wiki.`
+        ]
+    },
+    {
         version: `2.0.2`,
         date: `12/12/2026`,
         changes: [
@@ -17,21 +27,19 @@ export const changeList = [
         version: `2.0.1`,
         date: `12/12/2026`,
         changes: [
-            `Challenge Expansion (fan fork). Big update, so the version jumps to 2.0.`,
-            `New challenges: Barren Soil, Red Tape, Age of Gloom, Cramped Quarters, The Gauntlet, Land Limit, Dark Ages, Doomsday, Total Collapse, Hell Siege and Eden's Gate. Each one is unlocked by a reset you have done before.`,
-            `Barren Soil, Red Tape and Cramped Quarters are completed mid-run by reaching a goal (150 citizens, 1,000,000 max Knowledge, 50 Sheds), which also lifts their penalty.`,
-            `The other challenges are completed by one specific reset only (higher resets no longer count).`,
-            `Land Limit: every building uses Land; each planet, moon and region has its own Land. Get more by buying it (20k Money, x1.1 each), from battles (Unified races start with the full battle bonus) and from the new Land Reclamation ARPA project (+20 Land each). Buildings can be demolished for a flat $100.`,
-            `New challenge genes: Slow Breeding, Weak Army, Tax Evasion, Dull Minds and Trial of the Gods, for up to 10 stars.`,
-            `New star levels: Platinum (6), Diamond (7), Mythic (8), Cosmic (9) and Divine (10).`,
-            `Trial of the Gods (Divine star): the hardest gene. It turns on every other gene, only Divine achievements count during the run, and it needs an Apotheosis in the current universe. You start with 500 max Knowledge.`,
-            `Achievements and perks for every new challenge. Perks and Mastery now count up to 10 stars, and stars above 5 count double for expansion perks.`,
-            `Infinite upgrades that use end-game resources: buyable forever, with a steep cost increase and a small bonus each.`,
-            `Reset rewards now keep growing past 5 stars: x1.7 at 6 stars up to x3.25 at 10 stars.`,
-            `Safety nets keep challenges possible once you have enough prestige: food penalties only cut the surplus, stacked penalties have limits, and penalties can't push a cost above your storage.`,
-            `Harder challenges need prestige (500 to 25,000 Plasmids and Anti-Plasmids combined) before the safety nets switch on. The challenge tooltip shows the requirement.`,
-            `Saves from older and newer versions import fine.`,
-            `Wiki: new Expansion Challenges section, and the reset calculator now goes up to 10 stars.`
+            `NOTE: This is an unofficial fan fork of Evolve, not the original game. The original is at pmotschmann.github.io/Evolve, and everything below is new in this fork. Saves are separate from the original, but you can move a save over with Settings > Export / Import.`,
+            `NEW CHALLENGES: 11 new challenges to pick on the evolution screen. Each one unlocks after a reset you have already done (for example your first Bioseed or Black Hole).`,
+            `Easy ones: Barren Soil (less food), Red Tape (research costs more), Cramped Quarters (less storage) and Age of Gloom (lower morale). These are finished during the run by reaching a goal: 150 citizens, 1,000,000 max Knowledge or 50 Sheds. Age of Gloom is finished with a Black Hole. Reaching the goal also removes the penalty.`,
+            `The Gauntlet: start with all four easy challenges at once and finish with a Bioseed.`,
+            `Land Limit: every building takes up Land, and each place (your planet, the moon, the red planet and so on) has its own amount. Get more Land by buying it, winning battles, or with the new Land Reclamation ARPA project. You can demolish buildings for $100. Finish with a Bioseed.`,
+            `Late-game challenges: Dark Ages (finish with a Black Hole), Doomsday (Ascension within 2,000 days), Total Collapse (Ascension), Hell Siege (Demonic Infusion) and Eden's Gate (Apotheosis). Each one is finished by that exact reset only.`,
+            `NEW CHALLENGE GENES: Slow Breeding, Weak Army, Tax Evasion and Dull Minds. Together with the original genes, you can now reach up to 10 stars.`,
+            `Trial of the Gods: the 10th-star gene and the hardest in the game. It turns on every other gene, and only your 10-star achievements count during the run. It unlocks after an Apotheosis in the universe you are in.`,
+            `NEW STAR LEVELS: Platinum (6), Diamond (7), Mythic (8), Cosmic (9) and Divine (10). Higher stars give stronger perks, more Mastery and bigger reset rewards (up to 3.25x at 10 stars, up from 1.45x at 5 stars).`,
+            `NEW ACHIEVEMENTS AND PERKS for every new challenge.`,
+            `INFINITE UPGRADES: buy them forever with end-game resources. Each one gives a small bonus, and the price climbs steeply.`,
+            `FAIRNESS: harder challenges show how much prestige (Plasmids plus Anti-Plasmids) they need. Once you have that much, safety nets make sure the challenge can always be finished: food penalties can't starve you, stacked penalties have limits, and penalties can't push a cost above your storage.`,
+            `OTHER: the wiki has a new Expansion Challenges section, and the wiki's reset calculator now goes up to 10 stars. Saves from older and newer versions import fine.`
         ]
     },
     {

@@ -1,7 +1,7 @@
 // God Stones: a helping hand for Trial of the Gods.
 // During a Trial run you awaken the Altar (Trial tab), then finish sets of quests. Each finished set
 // grants one God Stone, which you spend on a Blessing that weakens one of the Trial's penalties.
-// Everything lives in global.race.gods, so it belongs to the current run and resets with it.
+// Everything lives in global.race.godstones, so it belongs to the current run and resets with it.
 import { global } from './vars.js';
 import { loc } from './locale.js';
 import { vBind, clearElement, messageQueue } from './functions.js';
@@ -79,22 +79,37 @@ export const godArt = {
 
 export const godAltarCost = { Knowledge: 400, Money: 500 };
 
+// Repair saves from 2.0.2, where God Stone data was stored in global.race.gods and overwrote the species
+// your people worship (which broke Fanaticism, the Temple description and other religion features).
+export function godMigrate(){
+    let fallback = global.race.species === 'human' ? 'elven' : 'human';
+    if (global.race['gods'] && typeof global.race.gods === 'object'){
+        if (!global.race['godstones'] || typeof global.race.godstones !== 'object'){
+            global.race['godstones'] = global.race.gods;
+        }
+        global.race['gods'] = fallback;
+    }
+    if (global.race['old_gods'] && typeof global.race.old_gods === 'object'){
+        global.race['old_gods'] = 'none';
+    }
+}
+
 export function godState(){
-    if (!global.race['gods'] || typeof global.race.gods !== 'object'){
-        global.race['gods'] = { unlocked: false, stones: 0, earned: 0, set: 0, up: {} };
+    if (!global.race['godstones'] || typeof global.race.godstones !== 'object'){
+        global.race['godstones'] = { unlocked: false, stones: 0, earned: 0, set: 0, up: {} };
     }
     Object.keys(godBlessings).forEach(function(b){
-        if (typeof global.race.gods.up[b] !== 'number'){
-            global.race.gods.up[b] = 0;
+        if (typeof global.race.godstones.up[b] !== 'number'){
+            global.race.godstones.up[b] = 0;
         }
     });
-    return global.race.gods;
+    return global.race.godstones;
 }
 
 // Strength of one Trial penalty after Blessings (only used while Trial of the Gods is active)
 export function godPenalty(blessing){
     let b = godBlessings[blessing];
-    let lvl = global.race['gods'] && global.race.gods.up ? (global.race.gods.up[blessing] || 0) : 0;
+    let lvl = global.race['godstones'] && global.race.godstones.up ? (global.race.godstones.up[blessing] || 0) : 0;
     return +(b.base + b.step * Math.min(lvl, godMaxLevel)).toFixed(4);
 }
 
@@ -168,21 +183,21 @@ export function drawTrialTab(){
     tab.append(html);
     vBind({
         el: '#godStones',
-        data: { g: global.race.gods, r: global.resource },
+        data: { g: global.race.godstones, r: global.resource },
         methods: {
             canAwaken(){
                 return global.resource.Knowledge.amount >= godAltarCost.Knowledge && global.resource.Money.amount >= godAltarCost.Money;
             },
             awaken(){
-                if (this.canAwaken() && !global.race.gods.unlocked){
+                if (this.canAwaken() && !global.race.godstones.unlocked){
                     global.resource.Knowledge.amount -= godAltarCost.Knowledge;
                     global.resource.Money.amount -= godAltarCost.Money;
-                    global.race.gods.unlocked = true;
+                    global.race.godstones.unlocked = true;
                     messageQueue(loc('gods_awakened'), 'success', false, ['progress']);
                 }
             },
             quests(){
-                let set = godQuests[global.race.gods.set] || [];
+                let set = godQuests[global.race.godstones.set] || [];
                 return set.map(function(quest){
                     let cur = quest.get();
                     return { label: loc(`gods_q_${quest.key}`), cur: fmt(Math.min(cur, quest.target)), max: fmt(quest.target), done: cur >= quest.target };
@@ -192,11 +207,11 @@ export function drawTrialTab(){
                 return Object.keys(godBlessings).map(function(key){
                     let now = godPenalty(key);
                     let effect = key === 'spirit' ? loc('gods_effect_morale',[now]) : loc(`gods_effect_${key}`,[Math.round(Math.abs(now - 1) * 100)]);
-                    return { key: key, name: loc(`gods_b_${key}`), lvl: global.race.gods.up[key], effect: effect, icon: godArt[key] };
+                    return { key: key, name: loc(`gods_b_${key}`), lvl: global.race.godstones.up[key], effect: effect, icon: godArt[key] };
                 });
             },
             bless(key){
-                let g = global.race.gods;
+                let g = global.race.godstones;
                 if (g.stones >= 1 && g.up[key] < godMaxLevel){
                     g.stones--;
                     g.up[key]++;

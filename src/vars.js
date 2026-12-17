@@ -1269,7 +1269,7 @@ if (convertVersion(global['version']) < 104009){
 
 
 
-global['version'] = '2.0.2';
+global['version'] = '2.0.3';
 delete global['revision'];
 delete global['beta'];
 
@@ -1807,6 +1807,14 @@ $('html').addClass(global.settings.queuestyle);
 
 if (!global.settings['at']){
     global.settings['at'] = 0;
+}
+
+// Expansion: Time Speed setting (1 = off) and the highest speed bought with Plasmids (2x is free).
+if (!global.settings['tspeed']){
+    global.settings['tspeed'] = 1;
+}
+if (!global.stats['tspeed_max']){
+    global.stats['tspeed_max'] = 2;
 }
 
 if (!global.city['morale']){

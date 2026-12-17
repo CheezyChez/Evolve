@@ -162,7 +162,9 @@ export function loopTimers(){
     // The constant by which the time is accelerated when atrack.t > 0.
     const timeAccelerationFactor = 2;
 
-    const aTimeMultiplier = atrack.t > 0 ? 1 / timeAccelerationFactor : 1;
+    // Expansion: a chosen Time Speed (2x-10x) runs forever and overrides offline accelerated time.
+    const chosen = tspeedSel();
+    const aTimeMultiplier = chosen > 1 ? 1 / chosen : (atrack.t > 0 ? 1 / timeAccelerationFactor : 1);
     return {
         webWorkerMainTimer,
         mainTimer: Math.ceil(webWorkerMainTimer * aTimeMultiplier),
@@ -170,6 +172,51 @@ export function loopTimers(){
         baseLongTimer,
         timeAccelerationFactor,
     };
+}
+
+// Expansion: Time Speed. 2x is free; 3x-10x are bought once with Plasmids (Anti-Plasmids in the antimatter universe).
+export const tspeedCosts = { 3: 50, 4: 500, 5: 5000, 6: 10000, 7: 25000, 8: 50000, 9: 100000, 10: 500000 };
+
+export function tspeedMax(){
+    let m = global.stats && global.stats['tspeed_max'] ? Math.floor(Number(global.stats.tspeed_max)) : 2;
+    return Math.max(2, Math.min(10, isNaN(m) ? 2 : m));
+}
+
+// The speed actually in use: 1 means off (normal play, offline accelerated time still works as usual).
+export function tspeedSel(){
+    let s = Math.floor(Number(global.settings['tspeed']) || 1);
+    if (s < 2){
+        return 1;
+    }
+    return Math.min(s, tspeedMax());
+}
+
+export function tspeedCurrency(){
+    return global.race.universe === 'antimatter' ? 'AntiPlasmid' : 'Plasmid';
+}
+
+export function tspeedBuy(){
+    let next = tspeedMax() + 1;
+    if (next > 10){
+        return false;
+    }
+    let res = tspeedCurrency();
+    let cost = tspeedCosts[next];
+    if (global.prestige[res] && global.prestige[res].count >= cost){
+        global.prestige[res].count -= cost;
+        global.stats['tspeed_max'] = next;
+        return true;
+    }
+    return false;
+}
+
+export function tspeedSet(n){
+    n = Math.floor(Number(n)) || 1;
+    global.settings['tspeed'] = n < 2 ? 1 : Math.min(n, tspeedMax());
+    if (webWorker.s){
+        gameLoop('stop');
+        gameLoop('start');
+    }
 }
 
 // Adds accelerated time if enough time has passed since `global.stats.current`. Returns true if there was accelerated
@@ -3984,7 +4031,7 @@ function knowledgeSafety(costs, c_action, offset, wiki){
                     let base = c_action.cost[res](offset, wiki);
                     let normalCap = res === 'Knowledge' ? cap : cap / Math.min(store, 1);
                     if (typeof base === 'number' && base <= normalCap){
-                        return cap;
+                        return res === 'Knowledge' && cap >= 200000 ? Math.floor(cap - Math.max(15000, cap * 0.02)) : cap;
                     }
                 }
                 return cost;

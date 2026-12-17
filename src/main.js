@@ -23,8 +23,10 @@ import { setWeather, seasonDesc, astrologySign, astroVal } from './seasons.js';
 import { getTopChange } from './wiki/change.js';
 import { enableDebug, updateDebugData } from './debug.js';
 import { expMod, infLevel, perkLvl, trialSeal, expSafety, scenarioClamp } from './functions.js';
-import { godTick, godPenalty } from './godstones.js';
-import { perkRank } from './functions.js';
+import { godTick, godPenalty, godMigrate } from './godstones.js';
+import { perkRank, tspeedSel } from './functions.js';
+import { mapTick } from './civmap.js';
+godMigrate();
 scenarioClamp();
 trialSeal();
 
@@ -589,6 +591,12 @@ vBind({
         pausedesc(){
             return global.settings.pause ? loc('game_play') : loc('game_pause');
         },
+        tspeedNow(){
+            return tspeedSel();
+        },
+        tspeedTitle(){
+            return loc('tspeed_active',[tspeedSel()]);
+        },
         showPet(){
             return global.race['pet'] ? true : false;
         },
@@ -614,7 +622,7 @@ vBind({
             return universe === 'standard' || universe === 'bigbang' ? '' : universe_types[universe].name;
         },
         remain(at){
-            let minutes = Math.ceil(at * loopTimers().longTimer / 60000);
+            let minutes = Math.ceil(at * loopTimers().baseLongTimer / 2 / 60000);
             if (minutes > 0){
                 let hours = Math.floor(minutes / 60);
                 minutes -= hours * 60;
@@ -11569,6 +11577,7 @@ let sythMap = {
 
 var kplv = 60;
 function longLoop(){
+    mapTick();
     const date = new Date();
     const astroSign = astrologySign();
     if (global.race.species !== 'protoplasm'){
@@ -12878,7 +12887,7 @@ function longLoop(){
         gameLoop('stop');
     }
 
-    if (atrack.t > 0){
+    if (atrack.t > 0 && tspeedSel() < 2){
         atrack.t--;
         global.settings.at--;
         if (global.settings.at <= 0 || atrack.t <= 0){

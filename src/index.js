@@ -15,12 +15,16 @@ import { renderEdenic } from './edenic.js';
 import { drawShipYard, clearShipDrag, renderTauCeti } from './truepath.js';
 import { arpa, clearGeneticsDrag } from './arpa.js';
 import { drawTrialTab } from './godstones.js';
+import { drawMapTab } from './civmap.js';
+import { tspeedMax, tspeedSel, tspeedSet, tspeedBuy, tspeedCosts, tspeedCurrency } from './functions.js';
 
 export function mainVue(){
     vBind({
         el: '#mainColumn div:first-child',
         data: {
-            s: global.settings
+            s: global.settings,
+            st: global.stats,
+            pr: global.prestige
         },
         methods: {
             swapTab(tab){
@@ -151,6 +155,32 @@ export function mainVue(){
             },
             setQueueResize(mode) {
                 global.settings.q_resize = mode;
+            },
+            tsMax(){
+                return this.st.tspeed_max ? tspeedMax() : 2;
+            },
+            tsSet(n){
+                tspeedSet(n);
+            },
+            tsLabel(){
+                let n = this.s.tspeed > 1 && this.st.tspeed_max ? tspeedSel() : 1;
+                return n > 1 ? `${n}x` : loc('tspeed_off');
+            },
+            tsDesc(){
+                return loc('tspeed_desc');
+            },
+            tsCanBuy(){
+                let next = this.tsMax() + 1;
+                let res = tspeedCurrency();
+                return next <= 10 && this.pr[res] && this.pr[res].count >= tspeedCosts[next];
+            },
+            tsBuy(){
+                tspeedBuy();
+            },
+            tsBuyLabel(){
+                let next = this.tsMax() + 1;
+                let res = tspeedCurrency();
+                return loc('tspeed_buy',[next, (tspeedCosts[next] || 0).toLocaleString(), loc(`resource_${res}_name`)]);
             },
             icon(icon){
                 global.settings.icon = icon;
@@ -311,6 +341,7 @@ export function initTabs(){
         loadTab(`mTabStats`);
         loadTab(`mTabObserve`);
         loadTab(`mTabTrial`);
+        loadTab(`mTabMap`);
     }
     else {
         loadTab(global.settings.civTabs);
@@ -333,6 +364,7 @@ export function loadTab(tab){
         clearElement($(`#mTabStats`));
         clearElement($(`#mTabObserve`));
         clearElement($(`#mTabTrial`));
+        clearElement($(`#mTabMap`));
     }
     else {
         tagEvent('page_view',{ page_title: `Evolve - All Tabs` });
@@ -882,6 +914,10 @@ export function loadTab(tab){
         case 'mTabTrial':
             drawTrialTab();
             break;
+        case 10:
+        case 'mTabMap':
+            drawMapTab();
+            break;
         case 'mTabObserve':
         default:
             if (!global.settings.tabLoad){
@@ -922,6 +958,7 @@ export function index(){
                 <b-tooltip :label="weather()" :aria-label="weather()" position="is-bottom" size="is-small" multilined animated><i id="weather" class="weather wi"></i></b-tooltip>
                 <b-tooltip :label="temp()" :aria-label="temp()" position="is-bottom" size="is-small" multilined animated><i id="temp" class="temp wi"></i></b-tooltip>
                 <b-tooltip :label="atRemain()" v-show="s.at" :aria-label="atRemain()" position="is-bottom" size="is-small" multilined animated><span class="atime has-text-caution">{{ s.at | remain }}</span></b-tooltip>
+                <span class="atime has-text-success" v-show="s.tspeed > 1" :title="tspeedTitle()">{{ tspeedNow() }}x</span>
                 <span role="button" class="atime" style="padding: 0 0.5rem; margin-left: 0.5rem; cursor: pointer" @click="pause" :aria-label="pausedesc()">
                     <span id="pausegame"></span>
                 </span>
@@ -1409,6 +1446,28 @@ export function index(){
             </b-dropdown>
         </div>
 
+        <div class="tspeed" style="margin: 0.5rem 0;">
+            <span :title="tsDesc()">{{ 'tspeed' | label }} </span>
+            <b-dropdown hoverable>
+                <button class="button is-primary" slot="trigger">
+                    <span>{{ tsLabel() }}</span>
+                    <i class="fas fa-sort-down"></i>
+                </button>
+                <b-dropdown-item v-on:click="tsSet(1)">{{ 'tspeed_off' | label }}</b-dropdown-item>
+                <b-dropdown-item v-if="tsMax() >= 2" v-on:click="tsSet(2)">2x</b-dropdown-item>
+                <b-dropdown-item v-if="tsMax() >= 3" v-on:click="tsSet(3)">3x</b-dropdown-item>
+                <b-dropdown-item v-if="tsMax() >= 4" v-on:click="tsSet(4)">4x</b-dropdown-item>
+                <b-dropdown-item v-if="tsMax() >= 5" v-on:click="tsSet(5)">5x</b-dropdown-item>
+                <b-dropdown-item v-if="tsMax() >= 6" v-on:click="tsSet(6)">6x</b-dropdown-item>
+                <b-dropdown-item v-if="tsMax() >= 7" v-on:click="tsSet(7)">7x</b-dropdown-item>
+                <b-dropdown-item v-if="tsMax() >= 8" v-on:click="tsSet(8)">8x</b-dropdown-item>
+                <b-dropdown-item v-if="tsMax() >= 9" v-on:click="tsSet(9)">9x</b-dropdown-item>
+                <b-dropdown-item v-if="tsMax() >= 10" v-on:click="tsSet(10)">10x</b-dropdown-item>
+            </b-dropdown>
+            <button v-if="tsMax() < 10" class="button" style="margin-left: 0.5rem;" :disabled="!tsCanBuy()" @click="tsBuy()">{{ tsBuyLabel() }}</button>
+            <span v-else class="has-text-success" style="margin-left: 0.5rem;">{{ 'tspeed_all' | label }}</span>
+        </div>
+
         <b-switch class="setting" v-model="s.pause" @input="unpause"><span class="settings12" aria-label="${loc('settings12')}">{{ 'pause' | label }}</span></b-switch>
         <b-switch class="setting" v-model="s.mKeys"><span class="settings1" aria-label="${loc('settings1')}">{{ 'm_keys' | label }}</span></b-switch>
         <b-switch class="setting" v-model="s.cLabels"><span class="settings5" aria-label="${loc('settings5')}">{{ 'c_cat' | label }}</span></b-switch>
@@ -1491,6 +1550,15 @@ export function index(){
     </b-tab-item>`);
     tabs.append(trial);
 
+    // Civilization Map tab (expansion): every building sorted into sectors, with sub-tabs for space regions.
+    let civmap = $(`<b-tab-item :visible="s.showCity">
+        <template slot="header">
+            {{ 'map_tab' | label }}
+        </template>
+        <div id="mTabMap"></div>
+    </b-tab-item>`);
+    tabs.append(civmap);
+
     // Right Column
     columns.append(`<div id="queueColumn" class="queueCol column"></div>`);
 
@@ -1499,21 +1567,14 @@ export function index(){
     $('body').append(`
         <div class="promoBar">
             <span class="left">
-                <h1>
-                    <span class="has-text-warning">${egg15.length > 0 ? `Ev${egg15}lve` : `Evolve`}</span>
-                    by
-                    <span class="has-text-success">Demagorddon</span>
+                <h1 style="white-space: nowrap;">
+                    Fan Fork of <span class="has-text-warning">${egg15.length > 0 ? `Ev${egg15}lve` : `Evolve`}</span>
                 </h1>
             </span>
             <span class="right">
                 <h2 class="is-sr-only">External Links</h2>
                 <ul class="external-links">
                     <li><a href="wiki.html" target="_blank">Wiki</a></li>
-                    <li><a href="https://www.reddit.com/r/EvolveIdle/" target="_blank">Reddit</a></li>
-                    <li><a href="https://discord.gg/dcwdQEr" target="_blank">Discord</a></li>
-                    <li><a href="https://github.com/pmotschmann/Evolve" target="_blank">GitHub</a></li>
-                    <li><a href="https://www.patreon.com/demagorddon" target="_blank">Patreon</a></li>
-                    <li><a href="https://www.paypal.com/cgi-bin/webscr?cmd=_donations&business=PTRJZBW9J662C&currency_code=USD&source=url" target="_blank">Donate</a></li>
                 </ul>
             </span>
         </div>
