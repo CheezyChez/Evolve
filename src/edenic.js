@@ -1219,10 +1219,6 @@ const edenicModules = {
                 return false;
             }
         },
-        gardens_mission: exMission('gardens_mission', { elysium: 1 }, ['gardens',1],
-            { Money: 15000000000, Asphodel_Powder: 25000, Bolognium: 5000000 },
-            function(){ global.settings.eden['gardens'] = true; },
-            function(){ return global.tech['elysium'] >= 6 || global.race['pilgrim_path'] ? true : false; }),
         fire_support_base: {
             id: 'eden-fire_support_base',
             title: loc('eden_fire_support_base_title'),
@@ -2137,7 +2133,7 @@ const edenicModules = {
             id: 'eden-breach_veil',
             title(){ return loc('ex_breach_veil_title'); },
             desc(){ return `<div>${loc('ex_breach_veil_title')}</div><div class="has-text-danger">${loc('ex_breach_veil_warn')}</div>`; },
-            reqs: { palace: 5 },
+            reqs: { palace: 5, veil: 1 },
             grant: ['oblivion',1],
             condition(){ return !global.tech['oblivion'] && !global.race['pilgrim_path'] && !(global.eden['apotheosis'] && global.eden.apotheosis.count > 0); },
             queue_complete(){ return global.tech['oblivion'] ? 0 : 1; },
@@ -2414,6 +2410,7 @@ const edenicModules = {
         halo_library: exB('halo_library', { gardens: 1 }, { Money: 4000000000, Bolognium: 6000000, Stanene: 25000000 }),
         cradle_souls: exB('cradle_souls', { gardens: 1 }, { Money: 3500000000, Asphodel_Powder: 4000, Soul_Gem: 5 }, 1.22),
         sky_treasury: exB('sky_treasury', { gardens: 1 }, { Money: 5000000000, Bolognium: 8000000, Adamantite: 20000000 }),
+        eternal_bloom: exB('eternal_bloom', { bloom: 1 }, { Money: 6000000000, Asphodel_Powder: 3500, Bolognium: 8000000 }, 1.18),
         stairway: {
             id: 'eden-stairway',
             title(){ return loc('ex_stairway_title'); },
@@ -2498,6 +2495,7 @@ const edenicModules = {
         },
         entropy_siphon: exB('entropy_siphon', { oblivion: 2 }, { Money: 8000000000, Orichalcum: 10000000, Stanene: 40000000 }),
         bone_cathedral: exB('bone_cathedral', { oblivion: 2 }, { Money: 7000000000, Neutronium: 8000000, Soul_Gem: 20 }, 1.22),
+        endless_descent: exB('endless_descent', { descent: 1 }, { Money: 12000000000, Neutronium: 10000000, Orichalcum: 12000000 }, 1.18),
         heart_expedition: exMission('heart_expedition', { oblivion: 2 }, ['oblivion',3],
             { Money: 80000000000, Neutronium: 60000000, Orichalcum: 60000000 },
             function(){ global.settings.eden['heart'] = true; },

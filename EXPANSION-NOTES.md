@@ -130,3 +130,7 @@ Only resets every run can reach are used (Vacuum Collapse, Terraform and the Tru
 - Bonuses: exBonus(kind) (perks, milestones, buildings) multiplied into expMod; exPenalty(kind) for scenarios; exMoraleBonus in morale cap; exRewardMult in challenge_multiplier.
 - Stars: pr_gain = exStarGain(alevel) (5 + 0.4 per star above 5); plasmid cap uses exCapStars.
 - Milestones: exMilestones (computed from stats, so permanent), shown at the bottom of the Perks tab and in the wiki; off during Trial of the Gods.
+- Race lab: stats.ex_genes +1 per Ascension/Apotheosis (expansionChallengeCheck), added in calcGenomeScore, shown in the lab header.
+- Tower of Hell: prtl_tower (settings.portal.tower, tech hell_tower 1-2). tower_floor 100 floors (cost x1.06/floor, every 25th floor costs 25 soldiers), floor 100 -> hell_tower 2, stats.ex_tower++, achievement tower_conqueror; tower_summit (one per run).
+- Endless: eternal_bloom (eden_gardens, tech bloom), endless_descent (obl_wastes, tech descent); cap Infinity in exBuildings.
+- Research (tech.js, end of techs): ex_abyss, ex_abyss_deep, ex_brimstone_alloys (abyss_up), ex_tower, ex_gardens, ex_seraphic_hymns (garden_up), ex_eternal_bloom, ex_veil (breach needs veil 1), ex_endless_descent, ex_void_harmonics (obl_up). The old Abyss/Gardens missions were removed.

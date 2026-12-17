@@ -13,6 +13,10 @@ export const changeList = [
             `Hell expanded: the Abyss, a new region with 5 buildings. Edenic Realm expanded: the Celestial Gardens, a new region with 5 buildings.`,
             `Milestones: 16 permanent perks for resets, achievement stars, challenges, Divine achievements, Mastery, alternative paths and Extinctions (Perks tab).`,
             `Stars past 5 now keep raising Harmony, Artifact and Supercoiled rewards, and the reset Plasmid cap. Mastery milestones raise every reset reward.`,
+            `Tower of Hell: a new Hell section. Climb 100 floors (guardians every 25 floors) for army and storage bonuses; the top gives an achievement, milestones and the Summit Throne Room.`,
+            `Endless buildings with no limit: Eternal Bloom (Celestial Gardens) and Endless Descent (Oblivion).`,
+            `New research unlocks every new section (Abyssal Cartography, Tower of Hell, Celestial Navigation, Veil Theory and more), plus upgrade research that makes the Abyss, Gardens and Oblivion buildings 50% stronger.`,
+            `Race lab: every Ascension and Apotheosis gives one permanent bonus gene, with no cap.`,
             `New artwork for scenarios, milestones and the new regions. The wiki covers everything.`
         ]
     },

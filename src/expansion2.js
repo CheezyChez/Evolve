@@ -71,10 +71,16 @@ export function exPathCostMult(c_action){
 function pathBoost(key){
     let b = exBuildings[key];
     let r = global.race || {};
-    if ((r['abyssal_path'] && b.s === 'portal') || (r['pilgrim_path'] && b.zone === 'gardens')){
-        return { cap: b.cap * 2, per: b.per * 1.5 };
+    let t = global.tech || {};
+    let cap = b.cap, per = b.per;
+    if ((r['abyssal_path'] && b.s === 'portal' && !b.zone) || (r['pilgrim_path'] && b.zone === 'gardens')){
+        cap *= 2; per *= 1.5;
     }
-    return { cap: b.cap, per: b.per };
+    // Upgrade research: Brimstone Alloys (Abyss), Seraphic Hymns (Gardens), Void Harmonics (Oblivion)
+    if ((t['abyss_up'] && b.s === 'portal' && !b.zone) || (t['garden_up'] && b.zone === 'gardens') || (t['obl_up'] && b.zone === 'oblivion')){
+        per *= 1.5;
+    }
+    return { cap: cap, per: per, mult: per / b.per };
 }
 
 // Build costs (Last Light): +30% on everything but Knowledge and special costs
@@ -115,7 +121,8 @@ export const exPerkData = {
     last_light:       { v: 3, t: 'storage' },
     extinction_event: { v: 2, t: 'reward' },
     abyssal_path:     { v: 3, t: 'army' },
-    pilgrim_path:     { v: 3, t: 'growth' }
+    pilgrim_path:     { v: 3, t: 'growth' },
+    tower_conqueror:  { v: 3, t: 'army' }
 };
 
 // ---------------------------------------------------------------- buildings (Hell Abyss, Celestial Gardens, Oblivion)
@@ -131,9 +138,15 @@ export const exBuildings = {
     halo_library:     { s: 'eden',   kind: 'know',    per: 1.5, cap: 25, zone: 'gardens' },
     cradle_souls:     { s: 'eden',   kind: 'growth',  per: 3,   cap: 25, zone: 'gardens' },
     sky_treasury:     { s: 'eden',   kind: 'tax',     per: 2,   cap: 25, zone: 'gardens' },
-    void_anchor:      { s: 'eden',   kind: 'storage', per: 2,   cap: 25 },
-    entropy_siphon:   { s: 'eden',   kind: 'tax',     per: 3,   cap: 25 },
-    bone_cathedral:   { s: 'eden',   kind: 'growth',  per: 2,   cap: 25, morale: 1 }
+    void_anchor:      { s: 'eden',   kind: 'storage', per: 2,   cap: 25, zone: 'oblivion' },
+    entropy_siphon:   { s: 'eden',   kind: 'tax',     per: 3,   cap: 25, zone: 'oblivion' },
+    bone_cathedral:   { s: 'eden',   kind: 'growth',  per: 2,   cap: 25, morale: 1, zone: 'oblivion' },
+    // Tower of Hell: every floor climbed helps, the summit is a reward for finishing all 100 floors
+    tower_floor:      { s: 'portal', kind: 'army',    per: 0.5, cap: 100, also: { storage: 0.25 }, zone: 'tower' },
+    tower_summit:     { s: 'portal', kind: 'food',    per: 10,  cap: 1,   also: { tax: 10, storage: 10 }, morale: 5, zone: 'tower' },
+    // Endless: no limit, every level counts
+    eternal_bloom:    { s: 'eden',   kind: 'food',    per: 1,   cap: Infinity, also: { growth: 1 }, zone: 'endless' },
+    endless_descent:  { s: 'eden',   kind: 'storage', per: 1,   cap: Infinity, also: { tax: 1 }, zone: 'endless' }
 };
 export function exCount(key){
     let b = exBuildings[key];
@@ -144,7 +157,9 @@ function buildingBonus(kind){
     let total = 0;
     Object.keys(exBuildings).forEach(function(key){
         let b = exBuildings[key];
-        if (b.kind === kind){ total += exCount(key) * pathBoost(key).per; }
+        let pb = pathBoost(key);
+        if (b.kind === kind){ total += exCount(key) * pb.per; }
+        if (b.also && b.also[kind]){ total += exCount(key) * b.also[kind] * pb.mult; }
         if (kind === 'morale' && b.morale){ total += exCount(key) * b.morale; }
     });
     return total;
@@ -153,9 +168,11 @@ export function exBuildingEffect(key, wiki){
     let b = exBuildings[key];
     let pb = wiki ? { cap: b.cap, per: b.per } : pathBoost(key);
     let text = loc(`ex_bonus_${b.kind}`,[+pb.per.toFixed(2)]);
+    if (b.also){ Object.keys(b.also).forEach(function(k){ text += ` ${loc(`ex_bonus_${k}`,[+(b.also[k] * (pb.mult || 1)).toFixed(2)])}`; }); }
     if (b.morale){ text += ` ${loc('ex_bonus_morale',[b.morale])}`; }
     let have = wiki ? 0 : exCount(key);
-    return `<div>${text}</div><div class="has-text-caution">${loc('ex_bonus_cap',[pb.cap, +(have * pb.per).toFixed(1)])}</div>`;
+    let capText = pb.cap === Infinity ? loc('ex_bonus_endless',[have]) : loc('ex_bonus_cap',[pb.cap, +(have * pb.per).toFixed(1)]);
+    return `<div>${text}</div><div class="has-text-caution">${capText}</div>`;
 }
 
 // ---------------------------------------------------------------- milestones (permanent perks)
@@ -189,6 +206,8 @@ export const exMilestones = [
     { key: 'adept',       icon: 'book',  get(){ return Math.floor(exHooks.mastery()); }, need: 25,  b: { reward: 5 } },
     { key: 'master',      icon: 'book',  get(){ return Math.floor(exHooks.mastery()); }, need: 100, b: { reward: 10 } },
     { key: 'grand_master', icon: 'book', get(){ return Math.floor(exHooks.mastery()); }, need: 250, b: { reward: 15, know: 3 } },
+    { key: 'tower_climber', icon: 'sword', get(){ return global.stats.ex_tower || 0; }, need: 1, b: { army: 5, storage: 5 } },
+    { key: 'tower_master', icon: 'sword', get(){ return global.stats.ex_tower || 0; }, need: 5, b: { reward: 10, army: 5 } },
     { key: 'last_of_kind', icon: 'skull', get(){ return global.stats.extinction || 0; }, need: 1, b: { growth: 5, morale: 2 } },
     { key: 'oblivion_walker', icon: 'skull', get(){ return global.stats.extinction || 0; }, need: 5, b: { reward: 10, storage: 5 } }
 ];
@@ -291,6 +310,13 @@ const banners = {
         <ellipse cx="300" cy="45" rx="60" ry="9" fill="none" stroke="#e07bff" stroke-width="1.5" opacity=".7"/>
         <path d="M290 30 l8 10 -6 8 10 10" stroke="#e07bff" stroke-width="1.5" fill="none"/>
         <circle cx="160" cy="45" r="10" fill="#4a3b55"/><path d="M152 40 l6 4 -3 6 8 3" stroke="#000" stroke-width="1.5" fill="none"/>`,
+    tower: `<defs><linearGradient id="exTw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0000"/><stop offset="1" stop-color="#7a1a00"/></linearGradient></defs>
+        <rect width="600" height="90" fill="url(#exTw)"/>
+        <path d="M0 90 Q150 70 300 84 T600 80 V90z" fill="#2a0303"/>
+        <path d="M270 90 L278 22 L290 22 L292 8 L308 8 L310 22 L322 22 L330 90z" fill="#120202" stroke="#ff6a2b" stroke-width="1.5"/>
+        <g fill="#ffb347"><rect x="294" y="30" width="4" height="6"/><rect x="302" y="44" width="4" height="6"/><rect x="292" y="58" width="4" height="6"/><rect x="304" y="70" width="4" height="6"/></g>
+        <path d="M292 8 l4 -6 4 6 4 -6 4 6" stroke="#ffcf5c" stroke-width="1.5" fill="none"/>
+        <g fill="#ff6a2b" opacity=".7"><circle cx="120" cy="40" r="2"/><circle cx="470" cy="30" r="2.5"/><circle cx="520" cy="60" r="1.5"/></g>`,
     extinction: `<rect width="600" height="90" fill="#0a0000"/>
         <circle cx="300" cy="120" r="90" fill="#3a0d0d"/><circle cx="300" cy="120" r="90" fill="none" stroke="#ff5a1f" stroke-width="2" opacity=".6"/>
         <path d="M240 50 l20 -12 M330 40 l25 8 M290 34 l4 -20" stroke="#ff8a50" stroke-width="2"/>

@@ -1496,6 +1496,10 @@ const expansionResetTier = {
     'ascend': 4, 'ai apocalypse': 4, 'matrix': 4, 'retired': 4, 'descension': 5, 'eden': 5, 'apotheosis': 6, 'extinction': 6, 'abyssal': 5, 'transcend': 6
 };
 function expansionChallengeCheck(type){
+    // Expansion: every Ascension and Apotheosis gives one permanent extra gene for the race lab (no cap)
+    if (type === 'ascend' || type === 'apotheosis'){
+        global.stats['ex_genes'] = (global.stats['ex_genes'] || 0) + 1;
+    }
     if (type === 'apotheosis'){
         if (!global.stats['apo_uni']){
             global.stats['apo_uni'] = {};

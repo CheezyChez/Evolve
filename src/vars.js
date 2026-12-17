@@ -2304,7 +2304,7 @@ function setRegionStates(reset){
             'nebula','neutron','blackhole','sirius','stargate','gateway','gorddon',
             'alien1','alien2','chthonian','titan','enceladus','triton','eris','kuiper'
         ],
-        portal: ['fortress','badlands','pit','ruins','gate','lake','spire','wasteland','abyss'],
+        portal: ['fortress','badlands','pit','ruins','gate','lake','spire','wasteland','abyss','tower'],
         eden: ['asphodel','elysium','isle','palace','gardens','threshold','wastes','heart'],
         tau: ['home','red','roid','gas','gas2','star']
     };

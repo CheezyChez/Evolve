@@ -50,7 +50,7 @@ const achieve_list = {
         'ashanddust','exodus','obsolete','bluepill','retired','gross','lamentis','overlord',`adam_eve`,'endless_hunger',
         'barren_soil','red_tape','gloom_age','cramped','gauntlet','land_limit',
         'dark_ages','doomsday','total_collapse','hell_siege','eden_gate',
-        'plague','endless_night','iron_rule','last_light','extinction_event','abyssal_path','pilgrim_path'
+        'plague','endless_night','iron_rule','last_light','extinction_event','abyssal_path','pilgrim_path','tower_conqueror'
     ],
 };
 

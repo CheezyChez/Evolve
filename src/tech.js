@@ -15650,6 +15650,212 @@ const techs = {
             return false;
         }
     },
+    ex_abyss: {
+        id: 'tech-ex_abyss',
+        title(){ return loc('tech_ex_abyss'); },
+        desc(){ return loc('tech_ex_abyss'); },
+        category: 'hell_dimension',
+        era: 'dimensional',
+        reqs: { portal: 2 },
+        condition(){ return global.tech['portal'] >= 4 || global.race['abyssal_path'] ? true : false; },
+        grant: ['abyss',1],
+        cost: {
+            Knowledge(){ return global.race['abyssal_path'] ? 250000 : 900000; },
+        },
+        effect(){ return loc('tech_ex_abyss_effect'); },
+        action(){
+            if (payCosts($(this)[0])){
+                global.settings.portal['abyss'] = true;
+                messageQueue(loc('ex_abyss_mission_result'),'info',false,['progress','hell']);
+                return true;
+            }
+            return false;
+        }
+    },
+    ex_abyss_deep: {
+        id: 'tech-ex_abyss_deep',
+        title(){ return loc('tech_ex_abyss_deep'); },
+        desc(){ return loc('tech_ex_abyss_deep'); },
+        category: 'hell_dimension',
+        era: 'dimensional',
+        reqs: { abyss: 1 },
+        grant: ['abyss',2],
+        cost: {
+            Knowledge(){ return 1500000; },
+        },
+        effect(){ return loc('tech_ex_abyss_deep_effect'); },
+        action(){
+            if (payCosts($(this)[0])){
+                messageQueue(loc('ex_abyss_depths_result'),'info',false,['progress','hell']);
+                return true;
+            }
+            return false;
+        }
+    },
+    ex_brimstone_alloys: {
+        id: 'tech-ex_brimstone_alloys',
+        title(){ return loc('tech_ex_brimstone_alloys'); },
+        desc(){ return loc('tech_ex_brimstone_alloys'); },
+        category: 'hell_dimension',
+        era: 'dimensional',
+        reqs: { abyss: 2 },
+        grant: ['abyss_up',1],
+        cost: {
+            Knowledge(){ return 2500000; },
+        },
+        effect(){ return loc('tech_ex_brimstone_alloys_effect'); },
+        action(){
+            if (payCosts($(this)[0])){
+                return true;
+            }
+            return false;
+        }
+    },
+    ex_tower: {
+        id: 'tech-ex_tower',
+        title(){ return loc('tech_ex_tower'); },
+        desc(){ return loc('tech_ex_tower'); },
+        category: 'hell_dimension',
+        era: 'dimensional',
+        reqs: { abyss: 1 },
+        grant: ['hell_tower',1],
+        cost: {
+            Knowledge(){ return 2000000; },
+        },
+        effect(){ return loc('tech_ex_tower_effect'); },
+        action(){
+            if (payCosts($(this)[0])){
+                global.settings.portal['tower'] = true;
+                messageQueue(loc('ex_tower_found'),'info',false,['progress','hell']);
+                return true;
+            }
+            return false;
+        }
+    },
+    ex_gardens: {
+        id: 'tech-ex_gardens',
+        title(){ return loc('tech_ex_gardens'); },
+        desc(){ return loc('tech_ex_gardens'); },
+        category: 'edenic',
+        era: 'existential',
+        reqs: { elysium: 1 },
+        condition(){ return global.tech['elysium'] >= 6 || global.race['pilgrim_path'] ? true : false; },
+        grant: ['gardens',1],
+        cost: {
+            Knowledge(){ return 120000000; },
+            Omniscience(){ return 30000; },
+        },
+        effect(){ return loc('tech_ex_gardens_effect'); },
+        action(){
+            if (payCosts($(this)[0])){
+                global.settings.eden['gardens'] = true;
+                messageQueue(loc('ex_gardens_mission_result'),'info',false,['progress']);
+                return true;
+            }
+            return false;
+        }
+    },
+    ex_seraphic_hymns: {
+        id: 'tech-ex_seraphic_hymns',
+        title(){ return loc('tech_ex_seraphic_hymns'); },
+        desc(){ return loc('tech_ex_seraphic_hymns'); },
+        category: 'edenic',
+        era: 'existential',
+        reqs: { gardens: 1 },
+        grant: ['garden_up',1],
+        cost: {
+            Knowledge(){ return 135000000; },
+            Omniscience(){ return 35000; },
+        },
+        effect(){ return loc('tech_ex_seraphic_hymns_effect'); },
+        action(){
+            if (payCosts($(this)[0])){
+                return true;
+            }
+            return false;
+        }
+    },
+    ex_eternal_bloom: {
+        id: 'tech-ex_eternal_bloom',
+        title(){ return loc('tech_ex_eternal_bloom'); },
+        desc(){ return loc('tech_ex_eternal_bloom'); },
+        category: 'edenic',
+        era: 'existential',
+        reqs: { gardens: 1 },
+        grant: ['bloom',1],
+        cost: {
+            Knowledge(){ return 140000000; },
+            Omniscience(){ return 38000; },
+        },
+        effect(){ return loc('tech_ex_eternal_bloom_effect'); },
+        action(){
+            if (payCosts($(this)[0])){
+                return true;
+            }
+            return false;
+        }
+    },
+    ex_veil: {
+        id: 'tech-ex_veil',
+        title(){ return loc('tech_ex_veil'); },
+        desc(){ return loc('tech_ex_veil'); },
+        category: 'edenic',
+        era: 'existential',
+        reqs: { palace: 5 },
+        condition(){ return !global.race['pilgrim_path']; },
+        grant: ['veil',1],
+        cost: {
+            Knowledge(){ return 150000000; },
+            Omniscience(){ return 45000; },
+        },
+        effect(){ return loc('tech_ex_veil_effect'); },
+        action(){
+            if (payCosts($(this)[0])){
+                return true;
+            }
+            return false;
+        }
+    },
+    ex_endless_descent: {
+        id: 'tech-ex_endless_descent',
+        title(){ return loc('tech_ex_endless_descent'); },
+        desc(){ return loc('tech_ex_endless_descent'); },
+        category: 'edenic',
+        era: 'existential',
+        reqs: { oblivion: 2 },
+        grant: ['descent',1],
+        cost: {
+            Knowledge(){ return 160000000; },
+            Omniscience(){ return 50000; },
+        },
+        effect(){ return loc('tech_ex_endless_descent_effect'); },
+        action(){
+            if (payCosts($(this)[0])){
+                return true;
+            }
+            return false;
+        }
+    },
+    ex_void_harmonics: {
+        id: 'tech-ex_void_harmonics',
+        title(){ return loc('tech_ex_void_harmonics'); },
+        desc(){ return loc('tech_ex_void_harmonics'); },
+        category: 'edenic',
+        era: 'existential',
+        reqs: { oblivion: 2 },
+        grant: ['obl_up',1],
+        cost: {
+            Knowledge(){ return 165000000; },
+            Omniscience(){ return 52000; },
+        },
+        effect(){ return loc('tech_ex_void_harmonics_effect'); },
+        action(){
+            if (payCosts($(this)[0])){
+                return true;
+            }
+            return false;
+        }
+    },
 }
 
 function uniteEffect(){

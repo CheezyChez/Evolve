@@ -560,6 +560,24 @@ export function challengesPage(content){
             subSideMenu('add',`challenges-gameplay`,'exp_abyss',loc('wiki_challenges_exp_abyss'));
         }
         {
+            let box = infoBoxBuilder(exp,{ name: 'exp_tower', template: 'challenges', paragraphs: 2, h_level: 2 });
+            box.prepend($(exBanner('tower')));
+            addAchievements(box,false,['tower_conqueror']);
+            subSideMenu('add',`challenges-gameplay`,'exp_tower',loc('wiki_challenges_exp_tower'));
+        }
+        {
+            let box = infoBoxBuilder(exp,{ name: 'exp_endless', template: 'challenges', paragraphs: 2, h_level: 2 });
+            subSideMenu('add',`challenges-gameplay`,'exp_endless',loc('wiki_challenges_exp_endless'));
+        }
+        {
+            let box = infoBoxBuilder(exp,{ name: 'exp_research', template: 'challenges', paragraphs: 2, h_level: 2 });
+            subSideMenu('add',`challenges-gameplay`,'exp_research',loc('wiki_challenges_exp_research'));
+        }
+        {
+            let box = infoBoxBuilder(exp,{ name: 'exp_lab', template: 'challenges', paragraphs: 1, h_level: 2 });
+            subSideMenu('add',`challenges-gameplay`,'exp_lab',loc('wiki_challenges_exp_lab'));
+        }
+        {
             let box = infoBoxBuilder(exp,{ name: 'exp_gardens', template: 'challenges', paragraphs: 2, h_level: 2 });
             box.prepend($(exBanner('gardens')));
             subSideMenu('add',`challenges-gameplay`,'exp_gardens',loc('wiki_challenges_exp_gardens'));

@@ -2845,6 +2845,10 @@ export function calcGenomeScore(genome,wiki,tRanks){
         oppose_genus = oppose_genus.concat(genus_def[g].oppose);
     });
     
+    if (!wiki){
+        // Expansion: +1 gene for every Ascension and Apotheosis you have done, with no cap
+        genes += global.stats['ex_genes'] || 0;
+    }
     if (wiki){
         genes += wiki.technophobe * 4;
     }

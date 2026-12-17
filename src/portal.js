@@ -22,6 +22,11 @@ import { exBuildingEffect, exBanner } from './expansion2.js';
 import { exProjection } from './edenic.js';
 import { abyssalReset } from './resets.js';
 
+function towerCost(offset, base, mult){
+    let floor = (offset || 0) + (global.portal['tower_floor'] ? global.portal.tower_floor.count : 0);
+    return floor < 100 ? Math.round(base * (mult ** floor)) : 0;
+}
+
 // Expansion: a simple Hell building that gives a passive bonus (see exBuildings in expansion2.js)
 function exP(key, reqs, costs){
     return {
@@ -61,29 +66,6 @@ const fortressModules = {
                     repair *= 0.95 ** p_on['repair_droid'];
                 }
                 return Math.round(repair);
-            }
-        },
-        abyss_mission: {
-            id: 'portal-abyss_mission',
-            title(){ return loc('ex_abyss_mission_title'); },
-            desc(){ return loc('ex_abyss_mission_title'); },
-            reqs: { portal: 2 },
-            grant: ['abyss',1],
-            condition(){ return global.tech['portal'] >= 4 || global.race['abyssal_path'] ? true : false; },
-            queue_complete(){ return global.tech['abyss'] ? 0 : 1; },
-            cost: {
-                Money(){ return global.race['abyssal_path'] ? 50000000 : 250000000; },
-                Infernite(){ return global.race['abyssal_path'] ? 500 : 50000; },
-                Oil(){ return global.race['abyssal_path'] ? 250000 : 1000000; }
-            },
-            effect(){ return loc('ex_abyss_mission_effect'); },
-            action(args){
-                if (payCosts($(this)[0])){
-                    global.settings.portal['abyss'] = true;
-                    messageQueue(loc('ex_abyss_mission_result'),'info',false,['progress','hell']);
-                    return true;
-                }
-                return false;
             }
         },
         turret: {
@@ -3687,27 +3669,6 @@ const fortressModules = {
         brimstone_forge: exP('brimstone_forge', { abyss: 1 }, { Money: 150000000, Infernite: 25000, Adamantite: 400000 }),
         soul_archive: exP('soul_archive', { abyss: 1 }, { Money: 200000000, Stanene: 600000, Graphene: 500000 }),
         infernal_vault: exP('infernal_vault', { abyss: 1 }, { Money: 120000000, Iridium: 800000, Nano_Tube: 300000 }),
-        abyss_depths: {
-            id: 'portal-abyss_depths',
-            title(){ return loc('ex_abyss_depths_title'); },
-            desc(){ return loc('ex_abyss_depths_title'); },
-            reqs: { abyss: 1 },
-            grant: ['abyss',2],
-            queue_complete(){ return global.tech['abyss'] >= 2 ? 0 : 1; },
-            cost: {
-                Money(){ return 750000000; },
-                Infernite(){ return 120000; },
-                Adamantite(){ return 2500000; }
-            },
-            effect(){ return loc('ex_abyss_depths_effect'); },
-            action(args){
-                if (payCosts($(this)[0])){
-                    messageQueue(loc('ex_abyss_depths_result'),'info',false,['progress','hell']);
-                    return true;
-                }
-                return false;
-            }
-        },
         demon_granary: exP('demon_granary', { abyss: 2 }, { Money: 250000000, Infernite: 40000, Graphene: 900000 }),
         torment_exchange: exP('torment_exchange', { abyss: 2 }, { Money: 300000000, Adamantite: 1200000, Iridium: 1500000 }),
         abyssal_throne: {
@@ -3773,6 +3734,94 @@ const fortressModules = {
                 return false;
             },
             flair(){ return loc('ex_claim_abyss_flair'); }
+        }
+    },
+    prtl_tower: {
+        info: {
+            name(){ return loc('ex_tower_name'); },
+            desc(){ return loc('ex_tower_desc'); },
+            prop(){
+                let floor = global.portal['tower_floor'] ? global.portal.tower_floor.count : 0;
+                return `${exBanner('tower')}<span class="has-text-caution">${loc('ex_tower_progress',[floor,100])}</span>`;
+            }
+        },
+        tower_floor: {
+            id: 'portal-tower_floor',
+            title(){
+                let floor = (global.portal['tower_floor'] ? global.portal.tower_floor.count : 0) + 1;
+                return floor > 100 ? loc('ex_tower_floor_done') : loc((floor % 25 === 0) ? 'ex_tower_floor_boss' : 'ex_tower_floor_title',[floor]);
+            },
+            desc(){
+                let floor = (global.portal['tower_floor'] ? global.portal.tower_floor.count : 0) + 1;
+                return `<div>${loc('ex_tower_floor_title',[Math.min(floor,100)])}</div>${floor % 25 === 0 ? `<div class="has-text-danger">${loc('ex_tower_floor_boss_desc',[jobScale(25)])}</div>` : ''}`;
+            },
+            reqs: { hell_tower: 1 },
+            queue_complete(){ return 100 - (global.portal['tower_floor'] ? global.portal.tower_floor.count : 0); },
+            cost: {
+                Money(offset){ return towerCost(offset, 80000000, 1.06); },
+                Infernite(offset){ return towerCost(offset, 6000, 1.06); },
+                Adamantite(offset){ return towerCost(offset, 300000, 1.06); },
+                Stanene(offset){ return towerCost(offset, 250000, 1.06); },
+                Troops(offset){
+                    let floor = (offset || 0) + (global.portal['tower_floor'] ? global.portal.tower_floor.count : 0) + 1;
+                    return floor <= 100 && floor % 25 === 0 ? jobScale(25) : 0;
+                }
+            },
+            effect(wiki){ return exBuildingEffect('tower_floor', wiki); },
+            action(args){
+                let count = global.portal['tower_floor'] ? global.portal.tower_floor.count : 0;
+                if (count < 100 && payCosts($(this)[0])){
+                    if ((count + 1) % 25 === 0){
+                        soldierDeath(jobScale(25));
+                        messageQueue(loc('ex_tower_boss_result',[count + 1]),'warning',false,['progress','hell']);
+                    }
+                    incrementStruct($(this)[0]);
+                    if (global.portal.tower_floor.count >= 100){
+                        global.tech['hell_tower'] = 2;
+                        global.stats['ex_tower'] = (global.stats['ex_tower'] || 0) + 1;
+                        unlockAchieve('tower_conqueror');
+                        messageQueue(loc('ex_tower_complete'),'special',false,['progress','hell']);
+                        renderFortress();
+                    }
+                    return true;
+                }
+                return false;
+            },
+            struct(){
+                return {
+                    d: { count: 0 },
+                    p: ['tower_floor','portal']
+                };
+            },
+            flair(){ return loc('ex_tower_floor_flair'); }
+        },
+        tower_summit: {
+            id: 'portal-tower_summit',
+            title(){ return loc('ex_tower_summit_title'); },
+            desc(){ return `<div>${loc('ex_tower_summit_title')}</div><div class="has-text-special">${loc('ex_tower_summit_desc')}</div>`; },
+            reqs: { hell_tower: 2 },
+            condition(){ return !(global.portal['tower_summit'] && global.portal.tower_summit.count >= 1); },
+            queue_complete(){ return global.portal['tower_summit'] && global.portal.tower_summit.count >= 1 ? 0 : 1; },
+            cost: {
+                Money(){ return 5000000000; },
+                Infernite(){ return 500000; }
+            },
+            effect(wiki){ return exBuildingEffect('tower_summit', wiki); },
+            action(args){
+                if (!(global.portal['tower_summit'] && global.portal.tower_summit.count >= 1) && payCosts($(this)[0])){
+                    incrementStruct($(this)[0]);
+                    renderFortress();
+                    return true;
+                }
+                return false;
+            },
+            struct(){
+                return {
+                    d: { count: 0 },
+                    p: ['tower_summit','portal']
+                };
+            },
+            flair(){ return loc('ex_tower_summit_flair'); }
         }
     }
 };
