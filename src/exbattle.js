@@ -386,7 +386,7 @@ function startScene(container, getState){
         let flash = anim && t - anim.start > 650 && t - anim.start < 1100 && Math.floor((t - anim.start) / 80) % 2 === 0;
         if (!st.done){
             ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, enemyAlpha));
-            drawEnemy(ctx, st.mode, ex, ey + Math.sin(t / 400) * 2, enemyScale, flash, st.boss, t);
+            drawEnemy(ctx, st.mode, ex, ey + Math.sin(t / 400) * 2, enemyScale, flash, st.boss, t, st.guardian ? 'g' : st.level % 6);
             ctx.restore();
             ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(ex - 45, 20, 90, 6);
             ctx.fillStyle = st.boss ? '#ff3b3b' : '#e0533a'; ctx.fillRect(ex - 45, 20, 90 * Math.max(0, Math.min(1, st.hp)), 6);
@@ -504,43 +504,148 @@ function drawUnit(ctx, type, x, y, dead, t){
     ctx.restore();
 }
 
-function drawEnemy(ctx, mode, x, y, sc, flash, boss, t){
+export function drawEnemy(ctx, mode, x, y, sc, flash, boss, t, v){
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(sc, sc);
     let hit = flash ? '#ffffff' : null;
     switch (mode){
-        case 'ascent':
-            ctx.fillStyle = hit || 'rgba(255,255,255,.95)';
-            ctx.beginPath(); ctx.moveTo(-4, -34); ctx.quadraticCurveTo(-34, -50 + Math.sin(t / 200) * 4, -20, -14); ctx.lineTo(-4, -22); ctx.fill();
-            ctx.beginPath(); ctx.moveTo(4, -34); ctx.quadraticCurveTo(34, -50 + Math.sin(t / 200) * 4, 20, -14); ctx.lineTo(4, -22); ctx.fill();
-            ctx.fillStyle = hit || '#e8eefc'; ctx.fillRect(-7, -36, 14, 36);
-            ctx.fillStyle = hit || '#f6e1c3'; ctx.beginPath(); ctx.arc(0, -42, 6, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = '#ffd66b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, -51, 8, 2.5, 0, 0, Math.PI * 2); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(-10, -30); ctx.lineTo(-22, -4); ctx.stroke();
-            break;
-        case 'void':
-            for (let k = 0; k < 5; k++){
-                ctx.beginPath(); ctx.moveTo(-14 + k * 7, -8);
-                ctx.quadraticCurveTo(-18 + k * 8 + Math.sin(t / 250 + k) * 6, 6, -14 + k * 7 + Math.sin(t / 300 + k) * 4, 0);
-                ctx.lineWidth = 4; ctx.strokeStyle = hit || '#5a1d7a'; ctx.stroke();
+        case 'ascent': {
+            // each foe looks like its name (Seraph Sentinels, Cherub Swarm, Radiant Knights, Living Halo, Choir of Swords, Gate Keeper, Throne Warden)
+            let gold = hit || '#ffd66b', white = hit || '#f4f6ff', skin = hit || '#f6e1c3';
+            let wing = function(cx, cy, s2){
+                ctx.fillStyle = white;
+                [-1, 1].forEach(function(sd){ ctx.beginPath(); ctx.moveTo(cx + sd * 2 * s2, cy); ctx.quadraticCurveTo(cx + sd * 22 * s2, cy - (16 + Math.sin(t / 200) * 4) * s2, cx + sd * 14 * s2, cy + 8 * s2); ctx.fill(); });
+            };
+            let halo = function(cx, cy, rr){ ctx.strokeStyle = '#ffd66b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, cy, rr, rr * 0.3, 0, 0, Math.PI * 2); ctx.stroke(); };
+            if (v === 0){ // Seraph Sentinels: six-winged angel with a spear
+                [0, 10, 20].forEach(dy => wing(0, -44 + dy, 0.9));
+                ctx.fillStyle = white; ctx.fillRect(-7, -36, 14, 36);
+                ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(0, -42, 6, 0, Math.PI * 2); ctx.fill(); halo(0, -51, 8);
+                ctx.strokeStyle = '#c9a030'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-14, -60); ctx.stroke();
+                ctx.fillStyle = '#e8eefc'; ctx.beginPath(); ctx.moveTo(-14, -68); ctx.lineTo(-18, -58); ctx.lineTo(-10, -58); ctx.fill();
             }
-            ctx.fillStyle = hit || '#3a0f52';
-            ctx.beginPath(); ctx.ellipse(0, -26, 22, 20, 0, 0, Math.PI * 2); ctx.fill();
-            [[-8,-30],[6,-24],[0,-36],[10,-34]].forEach(function(e){
-                ctx.fillStyle = '#ffe680'; ctx.beginPath(); ctx.arc(e[0], e[1], 3, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(e[0] + Math.sin(t / 500), e[1], 1.3, 0, Math.PI * 2); ctx.fill();
-            });
+            else if (v === 1){ // Cherub Swarm: little winged cherubs with bows
+                [[-20, -40], [4, -54], [16, -30], [-6, -22], [26, -52]].forEach(function(c, k){
+                    let cy = c[1] + Math.sin(t / 180 + k) * 3;
+                    wing(c[0], cy, 0.4);
+                    ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(c[0], cy, 5, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(c[0], cy - 7, 3.5, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = '#c9a030'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(c[0] - 6, cy, 5, -Math.PI / 2, Math.PI / 2, true); ctx.stroke();
+                });
+            }
+            else if (v === 2){ // Radiant Knights: golden armour, shield and sword
+                [-16, 14].forEach(function(dx, k){
+                    ctx.save(); ctx.translate(dx, 0); ctx.scale(k ? 0.8 : 1, k ? 0.8 : 1);
+                    ctx.fillStyle = gold; ctx.fillRect(-7, -34, 14, 22); ctx.fillRect(-6, -12, 5, 12); ctx.fillRect(1, -12, 5, 12);
+                    ctx.beginPath(); ctx.arc(0, -40, 7, Math.PI, 0); ctx.fill(); ctx.fillRect(-7, -40, 14, 6);
+                    ctx.fillStyle = '#5a4010'; ctx.fillRect(-5, -38, 10, 2);
+                    ctx.fillStyle = white; ctx.beginPath(); ctx.moveTo(-16, -32); ctx.lineTo(-6, -32); ctx.lineTo(-6, -18); ctx.lineTo(-11, -12); ctx.lineTo(-16, -18); ctx.fill();
+                    ctx.fillStyle = '#ffd66b'; ctx.fillRect(-12, -30, 2, 14); ctx.fillRect(-15, -25, 8, 2);
+                    ctx.strokeStyle = '#e8eefc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(8, -20); ctx.lineTo(20, -46); ctx.stroke();
+                    ctx.restore();
+                });
+            }
+            else if (v === 3){ // Living Halo: a burning golden ring with an eye
+                let cy = -36;
+                ctx.strokeStyle = 'rgba(255,214,107,.5)'; ctx.lineWidth = 1.5;
+                for (let k = 0; k < 12; k++){ let a = k / 12 * Math.PI * 2 + t / 900; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 26, cy + Math.sin(a) * 26); ctx.lineTo(Math.cos(a) * 36, cy + Math.sin(a) * 36); ctx.stroke(); }
+                ctx.strokeStyle = gold; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, cy, 20, 0, Math.PI * 2); ctx.stroke();
+                ctx.fillStyle = white; ctx.beginPath(); ctx.ellipse(0, cy, 10, 6, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#3a8ad8'; ctx.beginPath(); ctx.arc(Math.sin(t / 600) * 3, cy, 4, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(Math.sin(t / 600) * 3, cy, 1.8, 0, Math.PI * 2); ctx.fill();
+            }
+            else if (v === 4){ // Choir of Swords: flying blades in a singing ring
+                for (let k = 0; k < 6; k++){
+                    let a = k / 6 * Math.PI * 2 + t / 700, cx = Math.cos(a) * 24, cy = -36 + Math.sin(a) * 18;
+                    ctx.save(); ctx.translate(cx, cy); ctx.rotate(a + Math.PI / 2); ctx.scale(1.6, 1.6);
+                    ctx.fillStyle = white; ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(2.5, 6); ctx.lineTo(-2.5, 6); ctx.fill();
+                    ctx.fillStyle = gold; ctx.fillRect(-6, 6, 12, 2.5); ctx.fillRect(-1.2, 8.5, 2.4, 6);
+                    ctx.restore();
+                }
+                ctx.fillStyle = 'rgba(255,214,107,.8)'; ctx.font = '12px serif'; ctx.fillText('♪', -4, -32 + Math.sin(t / 250) * 4);
+            }
+            else if (v === 5){ // Gate Keeper: a pearly gate and its keeper with a golden key
+                ctx.fillStyle = hit || '#e8e2f0'; ctx.fillRect(-36, -58, 8, 58); ctx.fillRect(28, -58, 8, 58);
+                ctx.strokeStyle = hit || '#d8d0e8'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(0, -54, 32, Math.PI, 0); ctx.stroke();
+                for (let k = -24; k <= 24; k += 8){ ctx.beginPath(); ctx.moveTo(k, -50); ctx.lineTo(k, 0); ctx.stroke(); }
+                ctx.fillStyle = white; ctx.fillRect(-6, -30, 12, 30);
+                ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(0, -35, 5.5, 0, Math.PI * 2); ctx.fill(); halo(0, -43, 7);
+                ctx.strokeStyle = '#ffd66b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(10, -24, 3, 0, Math.PI * 2); ctx.moveTo(10, -21); ctx.lineTo(10, -10); ctx.lineTo(13, -10); ctx.stroke();
+            }
+            else { // Throne Warden: a crowned angel on a golden throne
+                ctx.fillStyle = gold; ctx.fillRect(-22, -62, 44, 8); ctx.fillRect(-22, -62, 6, 62); ctx.fillRect(16, -62, 6, 62); ctx.fillRect(-22, -16, 44, 6);
+                wing(0, -40, 1.2);
+                ctx.fillStyle = white; ctx.fillRect(-8, -40, 16, 24);
+                ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(0, -46, 7, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#ffd66b'; ctx.beginPath(); ctx.moveTo(-7, -52); ctx.lineTo(-7, -60); ctx.lineTo(-3, -55); ctx.lineTo(0, -62); ctx.lineTo(3, -55); ctx.lineTo(7, -60); ctx.lineTo(7, -52); ctx.fill();
+                ctx.strokeStyle = '#ffd66b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(14, -10); ctx.lineTo(14, -50); ctx.stroke();
+                ctx.beginPath(); ctx.arc(14, -53, 3, 0, Math.PI * 2); ctx.stroke();
+            }
             break;
-        case 'conquest':
-            ctx.fillStyle = hit || '#8a8f99'; ctx.fillRect(-34, -36, 68, 36);
-            ctx.fillStyle = hit || '#6c727c';
-            for (let k = 0; k < 6; k++){ ctx.fillRect(-34 + k * 12, -42, 8, 6); }
-            ctx.fillRect(-40, -52, 14, 52); ctx.fillRect(26, -52, 14, 52);
-            ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(-8, -16); ctx.arc(0, -16, 8, Math.PI, 0); ctx.lineTo(8, 0); ctx.fill();
-            ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -42); ctx.lineTo(0, -66); ctx.stroke();
-            ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(0, -66); ctx.lineTo(16 + Math.sin(t / 150) * 2, -61); ctx.lineTo(0, -56); ctx.fill();
+        }
+        case 'conquest': {
+            // each fortress looks like its name (Watchtower, Marble Keep, Golden Bastion, Sky Castle, Cloud Fort, Radiant Stronghold, Citadel of the Host)
+            let flag = function(fx, fy){ ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 18); ctx.stroke(); ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(fx, fy - 18); ctx.lineTo(fx + 14 + Math.sin(t / 150) * 2, fy - 14); ctx.lineTo(fx, fy - 10); ctx.fill(); };
+            let crenel = function(x0, w0, y0, c){ ctx.fillStyle = c; for (let k = 0; k * 8 < w0; k++){ ctx.fillRect(x0 + k * 8, y0 - 5, 5, 5); } };
+            let door = function(dy){ ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.moveTo(-7, dy); ctx.lineTo(-7, dy - 13); ctx.arc(0, dy - 13, 7, Math.PI, 0); ctx.lineTo(7, dy); ctx.fill(); };
+            let cloud = function(cy, wd){ ctx.fillStyle = hit || '#ffffff'; for (let k = 0; k < 5; k++){ ctx.beginPath(); ctx.arc(-wd / 2 + k * wd / 4, cy + (k % 2) * 3, 10, 0, Math.PI * 2); ctx.fill(); } };
+            if (v === 0){ // Watchtower: one tall, thin tower
+                ctx.fillStyle = hit || '#8a8f99'; ctx.fillRect(-10, -70, 20, 70);
+                crenel(-13, 26, -70, hit || '#6c727c'); ctx.fillRect(-13, -72, 26, 4);
+                ctx.fillStyle = '#ffd66b'; ctx.fillRect(-3, -60, 6, 8); ctx.fillRect(-3, -40, 6, 8);
+                flag(0, -75); door(0);
+            }
+            else if (v === 1){ // Marble Keep: a white square keep
+                ctx.fillStyle = hit || '#eeeae2'; ctx.fillRect(-28, -48, 56, 48);
+                crenel(-28, 56, -48, hit || '#d6d0c4');
+                ctx.strokeStyle = 'rgba(120,120,140,.35)'; ctx.lineWidth = 1;
+                for (let k = 0; k < 4; k++){ ctx.beginPath(); ctx.moveTo(-28, -10 - k * 10); ctx.lineTo(28, -10 - k * 10); ctx.stroke(); }
+                flag(0, -53); door(0);
+            }
+            else if (v === 2){ // Golden Bastion: thick golden walls with angled bastions
+                ctx.fillStyle = hit || '#d4af37'; ctx.fillRect(-30, -34, 60, 34);
+                ctx.beginPath(); ctx.moveTo(-46, 0); ctx.lineTo(-30, -40); ctx.lineTo(-24, 0); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(46, 0); ctx.lineTo(30, -40); ctx.lineTo(24, 0); ctx.fill();
+                crenel(-30, 60, -34, hit || '#b08d20');
+                ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(-26, -30, 4, 26);
+                flag(0, -39); door(0);
+            }
+            else if (v === 3){ // Sky Castle: a pointed-roof castle floating on a cloud
+                let fy = -18 + Math.sin(t / 500) * 3;
+                ctx.fillStyle = hit || '#b8c4d8'; ctx.fillRect(-22, fy - 34, 44, 34); ctx.fillRect(-30, fy - 46, 12, 46); ctx.fillRect(18, fy - 46, 12, 46);
+                ctx.fillStyle = hit || '#3a5a9a';
+                [[-24, fy - 46], [24, fy - 46], [0, fy - 34]].forEach(r2 => { ctx.beginPath(); ctx.moveTo(r2[0] - 8, r2[1]); ctx.lineTo(r2[0], r2[1] - 16); ctx.lineTo(r2[0] + 8, r2[1]); ctx.fill(); });
+                door(fy); cloud(fy + 4, 60);
+            }
+            else if (v === 4){ // Cloud Fort: a low fort made of cloud
+                cloud(-6, 70);
+                ctx.fillStyle = hit || '#f2f6ff';
+                [-24, 0, 24].forEach(cx => { ctx.beginPath(); ctx.arc(cx, -26, 14, 0, Math.PI * 2); ctx.fill(); });
+                ctx.fillRect(-36, -26, 72, 20);
+                ctx.fillStyle = hit || '#cfd9ee'; ctx.fillRect(-36, -8, 72, 4);
+                flag(0, -40); door(-4);
+            }
+            else if (v === 5){ // Radiant Stronghold: a shining castle with light pouring off it
+                ctx.fillStyle = 'rgba(255,240,180,.35)';
+                for (let k = 0; k < 8; k++){ let a = -Math.PI + k / 7 * Math.PI; ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(Math.cos(a - 0.08) * 70, -30 + Math.sin(a - 0.08) * 70); ctx.lineTo(Math.cos(a + 0.08) * 70, -30 + Math.sin(a + 0.08) * 70); ctx.fill(); }
+                ctx.fillStyle = hit || '#fff6d5'; ctx.fillRect(-30, -36, 60, 36); ctx.fillRect(-36, -50, 12, 50); ctx.fillRect(24, -50, 12, 50);
+                crenel(-30, 60, -36, hit || '#ffd66b'); crenel(-36, 12, -50, hit || '#ffd66b'); crenel(24, 12, -50, hit || '#ffd66b');
+                ctx.fillStyle = '#ffd66b'; ctx.beginPath(); ctx.arc(0, -24, 5, 0, Math.PI * 2); ctx.fill();
+                flag(30, -55); door(0);
+            }
+            else { // Citadel of the Host: a great walled citadel with many towers
+                ctx.fillStyle = hit || '#8a8f99'; ctx.fillRect(-44, -30, 88, 30);
+                ctx.fillStyle = hit || '#a0a6b0'; ctx.fillRect(-20, -62, 40, 62);
+                ctx.fillStyle = hit || '#6c727c';
+                [-50, -26, 18, 42].forEach(tx => ctx.fillRect(tx, -46, 10, 46));
+                crenel(-44, 88, -30, hit || '#6c727c'); crenel(-20, 40, -62, hit || '#6c727c');
+                ctx.fillStyle = '#ffd66b'; [-12, 4].forEach(wx => ctx.fillRect(wx, -52, 6, 8));
+                flag(0, -67); flag(-45, -51); flag(47, -51); door(0);
+            }
             break;
+        }
         default: // tower demons and spire guardians
             ctx.fillStyle = hit || (mode === 'spire' ? '#5b1f6e' : '#8b1a1a');
             ctx.beginPath(); ctx.ellipse(0, -24, 14, 22, 0, 0, Math.PI * 2); ctx.fill();

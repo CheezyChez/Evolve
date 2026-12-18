@@ -92,10 +92,10 @@ function spawnFoes(a, kinds, count, hp, dmg){
 }
 // what each named boss looks like
 const lordLook = { 1: 'brute', 2: 'beast', 3: 'beast', 4: 'hound', 5: 'golem', 6: 'elemental', 7: 'skeleton', 8: 'eye', 9: 'dragon', 10: 'wraith', 11: 'skeleton', 12: 'golem', 13: 'demon', 14: 'tentacle', 15: 'demon' };
-const spireLook = { fire_elm: 'elemental', water_elm: 'elemental', rock_golem: 'golem', bone_golem: 'skeleton', mech_dino: 'dragon', plant: 'tentacle', crazed: 'demon', minotaur: 'beast',
+const spireLook = { fire_elm: 'elemental', water_elm: 'elemental', rock_golem: 'golem', bone_golem: 'skeleton', mech_dino: 'dragon', plant: 'plant', crazed: 'demon', minotaur: 'beast',
     ooze: 'ooze', frost_giant: 'golem', dragon: 'dragon', mech_dragon: 'dragon', construct: 'golem', beholder: 'eye', worm: 'serpent', hydra: 'serpent', colossus: 'golem', lich: 'skeleton',
     djinni: 'elemental', snake: 'serpent', manticore: 'beast', fiend: 'demon', medusa: 'serpent', ettin: 'brute', faceless: 'tentacle', enchanted: 'wraith', gargoyle: 'golem', chimera: 'beast',
-    gorgon: 'serpent', kraken: 'tentacle', homunculus: 'imp', giant_chicken: 'beast', skeleton_pack: 'skeleton' };
+    gorgon: 'serpent', kraken: 'tentacle', homunculus: 'imp', giant_chicken: 'chicken', skeleton_pack: 'skeleton' };
 const spireColor = { fire_elm: '#ff6a1a', water_elm: '#3a8ad8', ooze: '#7cc06a', frost_giant: '#9fd3f0', plant: '#3f8a3a', djinni: '#7a5ad8', bone_golem: '#e8e2d0', mech_dino: '#7f8c9a', mech_dragon: '#7f8c9a', construct: '#b08d57', kraken: '#3a5a8a', giant_chicken: '#e8e2d0' };
 function spawnBoss(a, opts){
     arenaAddEnemies(a, Object.assign({ n: 1, boss: true, r: 7, spawn: 'right' }, opts));
@@ -1077,7 +1077,12 @@ export function spireTick(){
             let t = hazardTerrain[h];
             if (t){ for (let k = 0; k < 3; k++){ terrain.push({ t: t, x: 40 + ((i * 37 + k * 29) % 90), y: 15 + ((i * 23 + k * 31) % 60), r: 5 + k, power: 0 }); } }
         });
-        a = arenaCreate('spire', { theme: 'spire', indestructible: true, terrain: terrain, title: lord ? loc('ex3_waygate_title') : loc('ex_scene_spire',[sp.count]) });
+        if (lord){
+            // the far side of the Waygate: lava and hellfire rock instead of the Spire floor
+            terrain = arenaTerrain('spire', 666, { n: 3 }).map(tr => Object.assign(tr, { t: 'rock' }));
+            for (let k = 0; k < 6; k++){ terrain.push({ t: 'lava', x: 30 + ((k * 41) % 100), y: 12 + ((k * 29) % 66), r: 5 + (k % 3) * 2, power: 0 }); }
+        }
+        a = arenaCreate('spire', { theme: lord ? 'hellgate' : 'spire', indestructible: true, terrain: terrain, title: lord ? loc('ex3_waygate_title') : loc('ex_scene_spire',[sp.count]) });
         a.lord = lord;
         a.ground = sp.type;
         let mechs = global.portal.mechbay.mechs || [];
@@ -1105,7 +1110,11 @@ export function spireTick(){
         let boss = sp.boss || 'crazed';
         let name = loc(`portal_mech_boss_${boss}`);
         if (lord){
-            spawnBoss(a, { kind: 'demon', look: 'demon', color: '#5a0a0a', label: loc('ex3_demon_lord'), ai: 'melee', range: 6, rate: 0.6, speed: 5, hp: 1e12, power: 1, special: ['dash','slam'], immortal: true, r: 11 });
+            spawnBoss(a, { kind: 'demon', look: 'demonlord', color: '#5a0a0a', label: loc('ex3_demon_lord'), ai: 'melee', range: 6, rate: 0.6, speed: 5, hp: 1e12, power: 1, special: ['dash','slam'], immortal: true, r: 13, spawn: 'right' });
+            a.units.forEach(function(u){ if (u.boss){ u.x = W * 0.8; u.y = H / 2; u.r = 11; } });
+            // the Demon Lord's legions pour out of the gate
+            spawnFoes(a, ['imp','hound','imp','brute'], 8, 1e12, 1);
+            a.units.forEach(function(u){ if (u.side === 'enemy'){ u.immortal = true; } });
             a.bossBar = true;
             arenaBanner(a, loc('ex3_waygate_banner'), 3);
         }
@@ -1124,8 +1133,8 @@ export function spireTick(){
     let left = Math.max(0, 1 - ((lord ? wg.progress : sp.progress) || 0) / 100);
     let foes = a.units.filter(u => u.side === 'enemy');
     foes.forEach(function(u, i){
-        if (a.groupFoe){
-            // group bosses: members fall one by one as progress goes up
+        if (a.groupFoe || (a.lord && !u.boss)){
+            // group bosses (and the Demon Lord's legions): members fall one by one as progress goes up
             u.alive = i < Math.ceil(foes.length * left);
             u.hp = u.max;
         }

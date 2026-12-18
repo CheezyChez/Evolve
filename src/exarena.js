@@ -504,7 +504,8 @@ const themes = {
     pyramid: { bg: '#3a2c14', bg2: '#4a3818', grid: 'rgba(255,230,160,.07)', title: '#ffe7a3' },
     xmas:    { bg: '#e8f2ff', bg2: '#d4e6fb', grid: 'rgba(80,120,180,.08)', title: '#1d3b6a' },
     snow:    { bg: '#eef6ff', bg2: '#dceafa', grid: 'rgba(80,120,180,.08)', title: '#1d3b6a' },
-    spire:   { bg: '#1a0a1f', bg2: '#2a0f33', grid: 'rgba(255,150,220,.06)', title: '#ff9adf' }
+    spire:   { bg: '#1a0a1f', bg2: '#2a0f33', grid: 'rgba(255,150,220,.06)', title: '#ff9adf' },
+    hellgate:{ bg: '#300404', bg2: '#4a0808', grid: 'rgba(255,90,30,.09)', title: '#ff7a3a' }
 };
 const spireGround = {
     sand: '#5a4a2a', swamp: '#24391f', forest: '#1f3a1f', jungle: '#163a20', rocky: '#3c3a38', gravel: '#4a4640',
@@ -559,6 +560,17 @@ function draw(ctx, a, now, opts){
         ctx.strokeStyle = th.grid; ctx.lineWidth = 0.3;
         for (let x = 0; x <= W; x += 10){ ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
         for (let y = 0; y <= H; y += 10){ ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    }
+    if (theme === 'hellgate'){
+        // the open Waygate: a swirling ring of hellfire behind the Demon Lord, with embers rising
+        let tt = now / 1000, px = W * 0.82, py = H / 2;
+        let g = ctx.createRadialGradient(px, py, 4, px, py, 34);
+        g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(0.55, 'rgba(120,0,40,.55)'); g.addColorStop(0.8, 'rgba(255,80,20,.45)'); g.addColorStop(1, 'rgba(255,80,20,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(px, py, 22, 34, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,140,40,.8)'; ctx.lineWidth = 0.8;
+        for (let k = 0; k < 3; k++){ ctx.beginPath(); ctx.ellipse(px, py, 20 - k * 4, 31 - k * 6, 0, tt * (k % 2 ? -2 : 2) + k, tt * (k % 2 ? -2 : 2) + k + Math.PI * 1.3); ctx.stroke(); }
+        ctx.fillStyle = 'rgba(255,150,60,.8)';
+        for (let k = 0; k < 24; k++){ let ex = (k * 37.7) % W, ey = H - ((tt * 9 + k * 13.3) % H); ctx.fillRect(ex + Math.sin(tt + k) * 2, ey, 0.6, 0.6); }
     }
     if (!a){
         ctx.fillStyle = th.title; ctx.font = '5px Lato, sans-serif'; ctx.textAlign = 'center';
@@ -1000,7 +1012,7 @@ function drawEnemy(ctx, u, x, y, t, theme){
     let pal = {
         tower: ['#8b1a1a', '#ff4d2b', '#2a0505'], abyss: ['#4b1d6b', '#e07bff', '#12031c'],
         eclipse: ['#5a4a2a', '#ffd66b', '#1f1608'], pyramid: ['#6b5a3a', '#7cf2ff', '#1f1608'],
-        xmas: ['#1d4f8a', '#bfe9ff', '#0c2340'], snow: ['#c0392b', '#ffffff', '#5a1010'], spire: ['#5a1f4a', '#ff9adf', '#1a0612']
+        xmas: ['#1d4f8a', '#bfe9ff', '#0c2340'], hellgate: ['#6a0a0a', '#ffcc33', '#1a0000'], snow: ['#c0392b', '#ffffff', '#5a1010'], spire: ['#5a1f4a', '#ff9adf', '#1a0612']
     }[theme] || ['#8b1a1a', '#ff4d2b', '#2a0505'];
     let body = u.color || pal[0], eye = pal[1], dark = pal[2];
     ctx.save();
@@ -1243,6 +1255,57 @@ function drawEnemy(ctx, u, x, y, t, theme){
             }
             circ(0, 0, r * 0.7, eye);
             eyes(r * 0.3, r * 0.2, r * 0.1, '#111');
+            break;
+        }
+        case 'demonlord': {
+            // the Elder Demon Lord: huge burning wings, a crown of fire, four great horns and four eyes
+            if (!arenaOpts.lite){
+                ctx.fillStyle = 'rgba(255,90,20,.35)';
+                for (let k = 0; k < 10; k++){ let ang = k / 10 * Math.PI * 2 + t; ctx.beginPath(); ctx.arc(Math.cos(ang) * r * 1.1, Math.sin(ang) * r * 1.1, r * (0.35 + 0.15 * Math.sin(t * 8 + k)), 0, Math.PI * 2); ctx.fill(); }
+            }
+            wings('#2a0000', 1.5);
+            circ(0, 0, r, fill);
+            circ(-r * 0.2, 0, r * 0.65, flash ? '#fff' : '#3a0505');
+            ctx.fillStyle = '#e8d8b0';
+            [[-1, 0.55], [-1, 0.25], [1, 0.55], [1, 0.25]].forEach(function(h){
+                ctx.beginPath(); ctx.moveTo(r * 0.1, h[0] * r * h[1]); ctx.quadraticCurveTo(-r * 0.6, h[0] * r * (h[1] + 1.1), -r * 1.5, h[0] * r * (h[1] + 0.7)); ctx.lineTo(-r * 0.1, h[0] * r * (h[1] + 0.25)); ctx.fill();
+            });
+            ctx.fillStyle = `rgb(255,${150 + Math.round(70 * Math.sin(t * 10))},40)`;
+            for (let k = -2; k <= 2; k++){ ctx.beginPath(); ctx.moveTo(-r * 0.1, k * r * 0.18 - r * 0.08); ctx.lineTo(-r * (0.75 + 0.15 * Math.sin(t * 9 + k)), k * r * 0.22); ctx.lineTo(-r * 0.1, k * r * 0.18 + r * 0.08); ctx.fill(); }
+            [[0.45, -0.38], [0.45, 0.38], [0.65, -0.16], [0.65, 0.16]].forEach(e => circ(r * e[0], r * e[1], r * 0.1, '#ffcc33'));
+            ctx.fillStyle = '#120000'; ctx.beginPath(); ctx.ellipse(r * 0.85, 0, r * 0.12, r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fff'; for (let k = -1; k <= 1; k++){ ctx.beginPath(); ctx.moveTo(r * 0.78, k * r * 0.12 - r * 0.04); ctx.lineTo(r * 0.95, k * r * 0.12); ctx.lineTo(r * 0.78, k * r * 0.12 + r * 0.04); ctx.fill(); }
+            break;
+        }
+        case 'chicken': {
+            // a giant chicken: round body, red comb and wattle, yellow beak, flapping wings, scratchy feet
+            legs(1, 0.5, '#e0a020', r * 0.12);
+            wings(flash ? '#fff' : '#d8d0c0', 0.6);
+            circ(0, 0, r, flash ? '#fff' : '#f4efe4');
+            circ(-r * 0.75, 0, r * 0.45, flash ? '#fff' : '#e8e0d0');
+            circ(r * 0.7, 0, r * 0.45, flash ? '#fff' : '#f4efe4');
+            ctx.fillStyle = '#d42a2a';
+            for (let k = -1; k <= 1; k++){ circ(r * (0.6 - Math.abs(k) * 0.1), k * r * 0.16, r * 0.16, '#d42a2a'); }
+            circ(r * 1.0, r * 0.12, r * 0.12, '#d42a2a');
+            ctx.fillStyle = '#f0b020'; ctx.beginPath(); ctx.moveTo(r * 1.0, -r * 0.14); ctx.lineTo(r * 1.45, 0); ctx.lineTo(r * 1.0, r * 0.14); ctx.fill();
+            eyes(r * 0.8, r * 0.22, r * 0.08, '#111');
+            break;
+        }
+        case 'plant': {
+            // a carnivorous plant: leafy base, vines and a big snapping flower head with teeth
+            ctx.strokeStyle = flash ? '#fff' : '#2f6a2a'; ctx.lineWidth = r * 0.18;
+            for (let k = 0; k < 5; k++){ let ang = Math.PI * 0.6 + k / 4 * Math.PI * 0.8 + Math.sin(t * 2 + k) * 0.15; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(Math.cos(ang) * r, Math.sin(ang) * r * 1.6, Math.cos(ang) * r * 1.7, Math.sin(ang) * r * 1.3); ctx.stroke(); }
+            ctx.fillStyle = flash ? '#fff' : '#3f8a3a';
+            [-1, 1].forEach(sd => { ctx.beginPath(); ctx.ellipse(-r * 0.3, sd * r * 0.7, r * 0.9, r * 0.35, sd * 0.5, 0, Math.PI * 2); ctx.fill(); });
+            let snap = 0.25 + Math.abs(Math.sin(t * 4 + u.id)) * 0.35;
+            [-1, 1].forEach(function(sd){
+                ctx.fillStyle = flash ? '#fff' : '#c0305a';
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r * 0.95, sd * snap - (sd > 0 ? 0 : Math.PI * 0.5), sd * snap + (sd > 0 ? Math.PI * 0.5 : 0)); ctx.fill();
+            });
+            circ(0, 0, r * 0.35, '#5a0a20');
+            ctx.fillStyle = '#fff';
+            for (let k = 0; k < 4; k++){ ctx.beginPath(); ctx.moveTo(r * 0.3 + k * r * 0.15, -r * 0.08); ctx.lineTo(r * 0.38 + k * r * 0.15, r * 0.12); ctx.lineTo(r * 0.45 + k * r * 0.15, -r * 0.08); ctx.fill(); }
+            circ(r * 0.2, -r * 0.55, r * 0.09, '#ffe14a');
             break;
         }
         case 'pharaoh': case 'snowlord': default: {

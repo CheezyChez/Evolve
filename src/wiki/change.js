@@ -3,6 +3,15 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.13`,
+        date: `12/17/2026`,
+        changes: [
+            `Waygate: when it is open, the Spire battle moves through the gate: a burning hell backdrop with a swirling portal and lava, the Elder Demon Lord (huge, with wings, four horns and a crown of fire) and his legions, who fall as the fight's progress goes up.`,
+            `Fortress Conquest and Endless Ascent foes now look like their names: Watchtower, Marble Keep, Golden Bastion, Sky Castle, Cloud Fort, Radiant Stronghold, Citadel of the Host; Seraph Sentinels, Cherub Swarm, Radiant Knights, Living Halo, Choir of Swords, Gate Keeper, Throne Warden.`,
+            `The Spire's Giant Chicken is now a chicken and the Plant is a snapping flower.`
+        ]
+    },
+    {
         version: `3.0.12`,
         date: `12/17/2026`,
         changes: [
