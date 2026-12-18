@@ -74,7 +74,7 @@ function fpsWatch(now){
 // ------------------------------------------------------------------ styles
 const css = `
 #mainTabs > nav li.ex-hidden-tab { display: none !important; }
-#mainTabs .tabs ul { display: flex; flex-wrap: wrap; }
+#mainTabs .tabs ul { display: flex; flex-wrap: wrap; flex-shrink: 1; min-width: 0; }
 #mainTabs > nav.tabs li > a { padding-left: .75em; padding-right: .75em; }
 #mTabTrial, #mTabMap, #mTabEvent { height: calc(100vh - 7.5rem); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding-bottom: 3rem; }
 #exEclipse, #arpaExVoid, #arpaExAltar { padding-bottom: 3rem; }

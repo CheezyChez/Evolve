@@ -1,6 +1,6 @@
 // Expansion 3.0: everything you buy that stays after a reset (saved in global.stats.ex3, so it is the same for every
 // species and universe, and the price never goes back down).
-//  - Permanent Upgrades (ARPA -> CRISPR): paid with this run's resources, +60% cost per level
+//  - Permanent Upgrades (ARPA -> CRISPR): paid with this run's resources, double cost per level
 //  - Harmony Upgrades (ARPA -> CRISPR): paid with Harmony Crystals
 //  - Tower of Hell Upgrades (ARPA -> CRISPR): paid with Demon Sigils from the Tower of Hell
 //  - Void Powers (ARPA -> Void Powers): paid with Abyss Shards from the Abyss in Oblivion
@@ -109,11 +109,11 @@ export function exLevel(shop, key){
     return store && typeof store[key] === 'number' ? store[key] : 0;
 }
 
-// Cost of the next level: base x 1.6 per level bought (the price never resets)
+// Cost of the next level: base x 1.6 per level bought (x2 for the Permanent Upgrades); the price never resets
 export function exShopCost(shop, key){
     let it = exShops[shop].items[key];
     let lvl = exLevel(shop, key);
-    let mult = 1.6 ** lvl;
+    let mult = (shop === 'perm' ? 2 : 1.6) ** lvl;
     if (exShops[shop].cur === 'res'){
         let c = {};
         Object.keys(it.res).forEach(function(r){ c[r] = Math.round(it.res[r] * mult); });
@@ -173,7 +173,8 @@ export function exPermBonus(kind){
     Object.keys(exShops).forEach(function(shop){
         let items = exShops[shop].items;
         Object.keys(items).forEach(function(k){
-            if (items[k].kind === kind){ total += exLevel(shop, k) * items[k].val; }
+            // Permanent Upgrades that cut costs compound instead (see exPermKnowMult)
+            if (items[k].kind === kind && !(shop === 'perm' && kind === 'know')){ total += exLevel(shop, k) * items[k].val; }
         });
     });
     let s = ex3();
@@ -195,7 +196,19 @@ export function towerPerk(d){
     return { kind: perkCycle[(d - 1) % perkCycle.length], val: 1 + Math.floor((d - 1) / 5) };
 }
 
+// Permanent Upgrades with -X% costs stack exponentially: each level takes X% off what is left, so they never hit a cap
+export function exPermKnowMult(){
+    if (trial() || (global.race && global.race['rationed'])){ return 1; }
+    let m = 1;
+    let items = exShops.perm.items;
+    Object.keys(items).forEach(function(k){
+        if (items[k].kind === 'know'){ m *= (1 - items[k].val / 100) ** exLevel('perm', k); }
+    });
+    return m;
+}
+
 exHooks.permBonus = exPermBonus;
+exHooks.permKnowMult = exPermKnowMult;
 
 // Expansion 3.0 ARPA projects (this run): Fort, Skyscraper, Shipyard, Grand Hotel, Grand Observatory, Colosseum
 export function exArpaBonus(kind){
@@ -358,7 +371,7 @@ export function exShopPanel(shop, parent, opts){
                         key: k, name: loc(`ex3_${k}`), icon: shopIcon(it.kind),
                         lvl: it.max ? loc('ex3_lvl_max',[lvl, it.max]) : loc('ex3_lvl',[lvl]),
                         desc: loc(`ex3_kind_${it.kind}`,[it.val]),
-                        now: loc('ex3_now',[loc(`ex3_kind_${it.kind}`,[+(lvl * it.val).toFixed(2)])]),
+                        now: loc('ex3_now',[loc(`ex3_kind_${it.kind}`,[shop === 'perm' && it.kind === 'know' ? +((1 - (1 - it.val / 100) ** lvl) * 100).toFixed(2) : +(lvl * it.val).toFixed(2)])]),
                         can: exShopCan(shop, k), cost: costText
                     };
                 });

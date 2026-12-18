@@ -11,6 +11,7 @@ import { renderSpace, planetName, int_fuel_adjust } from './space.js';
 import { drawHellObservations } from './portal.js';
 import { setOrbits, drawShipYard, jumpGateShutdown } from './truepath.js';
 import { arpa } from './arpa.js';
+import { towerHooks } from './expansion2.js';
 import { setPowerGrid, defineIndustry, addSmelter, setupRituals } from './industry.js';
 import { defineGovernor, removeTask } from './governor.js';
 import { big_bang, cataclysm_end, descension, aiApocalypse } from './resets.js';
@@ -15741,7 +15742,7 @@ const techs = {
         desc(){ return loc('tech_ex_eclipse'); },
         category: 'hell_dimension',
         era: 'dimensional',
-        reqs: { sphinx_bribe: 1 },
+        reqs: { hell_spire: 8 },
         not_trait: ['warlord'],
         grant: ['eclipse',1],
         cost: {
@@ -15753,6 +15754,8 @@ const techs = {
             if (payCosts($(this)[0])){
                 global.settings['showEclipse'] = true;
                 messageQueue(loc('ex3_eclipse_uncovered'),'info',false,['progress','hell']);
+                // the research is granted right after this returns, so redraw the temple a moment later
+                setTimeout(function(){ if (towerHooks.renderEclipse){ towerHooks.renderEclipse(); } }, 250);
                 return true;
             }
             return false;

@@ -3,13 +3,22 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.1`,
+        date: `12/17/2026`,
+        changes: [
+            `Permanent Upgrades (ARPA -> CRISPR) are much harder to max: each level now costs twice as much as the last (was +60%). Levels you already bought are kept.`,
+            `Permanent Upgrades that cut Knowledge costs (-1% per level) now stack exponentially: each level takes 1% off what is left, and they go past the old 50% limit. The +X% upgrades still add up normally.`,
+            `Eclipse Temple fix: it now opens once you deal with the Sphinx either way, by answering its riddle or by bribing it. Before, only players who bribed the Sphinx could ever see it. The temple page also updates right after the research, and the Civilization tab bar now wraps to a second row so the Eclipse Temple tab is no longer cut off the edge of the screen.`
+        ]
+    },
+    {
         version: `3.0.0`,
         date: `12/17/2026`,
         changes: [
             `Tower of Hell rebuilt: 15 difficulties, each much harder than the last (the first is easy). Beat one to unlock the next, one per run. Floors have several monsters, a Warden every 5 floors and a Lord at the top. Rewards only come when you finish: a drop table of Hell Sigils, Hell Embers (a bonus just for carrying them), Blood Stones, Artifacts, Plasmids, Phage, Dark Energy and Harmony. Every difficulty you beat gives a small perk that grows with your stars. Auto mode keeps training soldiers and sends them in right away.`,
             `New battle screen: soldiers with guns run around and shoot, monsters and bosses chase them or fire volleys, dash, slam, snipe and summon. Wounded soldiers keep fighting but move and shoot slower. Fights keep going in the background.`,
             `The Abyss moved to Oblivion: an endless purple raid with lots of enemies per floor. It gives Abyss Shards, a new prestige resource for Void Powers (ARPA). The old Abyss buff buildings were removed.`,
-            `Eclipse Temple: after bribing the Sphinx, research it to open a new Civilization area. Build unkillable golems, clear endless floors and spend Eclipse Stones on upgrades. Floor 50 reveals the Pyramid.`,
+            `Eclipse Temple: after answering or bribing the Sphinx, research it to open a new Civilization area. Build unkillable golems, clear endless floors and spend Eclipse Stones on upgrades. Floor 50 reveals the Pyramid.`,
             `The Pyramid: a random maze with branches, dead ends and a guardian in every room. Go back to any cleared room at any time. The Undead Pharaoh waits in the center: beating him unlocks the Pharaoh reset, which gives Pharaoh Relics (more with more stars) to spend at the Altar (ARPA).`,
             `Permanent Upgrades moved to ARPA → CRISPR: they never reset, work in every universe and cost 60% more per level. New Harmony Crystal upgrades and Tower upgrades (Hell Sigils) too.`,
             `The Spire is now a top-down map with all your mechs (they can't be destroyed), the floor boss and its terrain hazards. Infernal mechs are cheaper.`,

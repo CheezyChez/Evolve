@@ -351,7 +351,8 @@ export function eclipseState(){
     if (!st.buy){ st.buy = 1; }
     return st;
 }
-export function eclipseVisible(){ return global.tech['sphinx_bribe'] >= 1 && !global.race['warlord'] ? true : false; }
+// Open once the Sphinx is dealt with: bribed, or its riddle answered (most players answer it and never bribe)
+export function eclipseVisible(){ return (global.tech['sphinx_bribe'] >= 1 || global.tech['hell_spire'] >= 8) && !global.race['warlord'] ? true : false; }
 export function eclipseUncovered(){ return global.tech['eclipse'] >= 1 ? true : false; }
 
 export const golemCost = { Money: 60000000, Adamantite: 600000, Infernite: 25000 };
@@ -960,6 +961,9 @@ export function spireMap(){
 export function exTowerDaily(){
     if (global.portal && global.portal['spire'] && document.getElementById('exSpireMap')){ spireTick(); }
     if (global.settings && eclipseVisible() && !global.settings['showEclipse']){ global.settings['showEclipse'] = true; }
+    // the temple was uncovered while its page still shows the buried notice (or nothing): draw it again
+    let ecl = document.getElementById('exEclipse');
+    if (ecl && eclipseVisible() && eclipseUncovered() && ecl.offsetParent !== null && !ecl.querySelector('.ex-arena-wrap')){ drawEclipseTab(); }
     // The Tower always shows once it has been researched (older saves could lose the flag)
     if (global.tech['hell_tower'] >= 1 && global.settings.portal && !global.settings.portal['tower']){
         global.settings.portal['tower'] = true;

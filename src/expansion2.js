@@ -5,7 +5,7 @@ import { global } from './vars.js';
 import { loc } from './locale.js';
 
 // Late-bound helpers (set by functions.js once it has loaded) so this file never imports it.
-export const exHooks = { mastery(){ return 0; }, modeBonus(){ return 0; }, eventBonus(){ return 0; }, permBonus(){ return 0; }, govBonus(){ return 0; }, petBonus(){ return 0; }, arpaBonus(){ return 0; } };
+export const exHooks = { mastery(){ return 0; }, modeBonus(){ return 0; }, eventBonus(){ return 0; }, permBonus(){ return 0; }, permKnowMult(){ return 1; }, govBonus(){ return 0; }, petBonus(){ return 0; }, arpaBonus(){ return 0; } };
 
 // Expansion 3.0: hooks for extower.js (kept here because this file always loads first)
 export const towerHooks = { alevel(){ return 1; }, unlockAchieve(){}, pharaohReset(){}, render(){} };
@@ -242,7 +242,8 @@ export function exBonus(kind){
     }
     let pct = perk + (trial ? 0 : milestoneBonus(kind)) + buildingBonus(kind) + exHooks.modeBonus(kind) + exHooks.eventBonus(kind) + exHooks.permBonus(kind) + exHooks.petBonus(kind) + exHooks.govBonus(kind) + exHooks.arpaBonus(kind);
     if (kind === 'know'){
-        return Math.max(0.5, 1 - pct / 100);
+        // the -1% Permanent Upgrades compound on top, past the usual 50% floor
+        return Math.max(0.5, 1 - pct / 100) * exHooks.permKnowMult();
     }
     return 1 + pct / 100;
 }
