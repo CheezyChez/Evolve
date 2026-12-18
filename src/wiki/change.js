@@ -3,6 +3,13 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.15`,
+        date: `12/17/2026`,
+        changes: [
+            `The Concord costs 1,000 Harmony only once, ever. The button now says so, and switching to it after that is free in every run. Anyone already in the Concord counts as having unlocked it.`
+        ]
+    },
+    {
         version: `3.0.14`,
         date: `12/17/2026`,
         changes: [

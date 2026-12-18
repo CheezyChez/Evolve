@@ -496,6 +496,11 @@ function drawGovModal(){
             body.append($(`<button class="button gap" data-gov="meritocracy" @click="setGov('meritocracy')">${loc(`govern_meritocracy`)}</button>`));
         }
         // the Concord needs Federation researched first (and 1,000 Harmony the first time)
+        // anyone who has ever been in the Concord keeps it unlocked
+        if (global.civic.govern.type === 'concord'){
+            if (!global.stats['ex3'] || typeof global.stats.ex3 !== 'object'){ global.stats['ex3'] = {}; }
+            global.stats.ex3.gov_concord = 1;
+        }
         if (global.tech['gov_fed'] && global.civic.govern.type !== 'concord' && !global.race['warlord']){
             if (global.stats['ex3'] && global.stats.ex3.gov_concord){
                 body.append($(`<button class="button gap" data-gov="concord" @click="setGov('concord')">${loc(`govern_concord`)}</button>`));
@@ -514,6 +519,13 @@ function drawGovModal(){
         data: global.civic['govern'],
         methods: {
             buyConcord(){
+                // already unlocked (bought before, or you are in it now): never charge again
+                if ((global.stats['ex3'] && global.stats.ex3.gov_concord) || global.civic.govern.type === 'concord'){
+                    if (!global.stats['ex3'] || typeof global.stats.ex3 !== 'object'){ global.stats['ex3'] = {}; }
+                    global.stats.ex3.gov_concord = 1;
+                    this.setGov('concord');
+                    return;
+                }
                 if (global.prestige.Harmony && global.prestige.Harmony.count >= 1000){
                     global.prestige.Harmony.count = +(global.prestige.Harmony.count - 1000).toFixed(2);
                     if (!global.stats['ex3'] || typeof global.stats.ex3 !== 'object'){ global.stats['ex3'] = {}; }
