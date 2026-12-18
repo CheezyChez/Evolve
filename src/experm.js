@@ -38,15 +38,15 @@ export const exShops = {
     perm: {
         store: 'perm', cur: 'res',
         items: {
-            inf_lattice:   { kind: 'storage', val: 1, res: { Neutronium: 5000, Adamantite: 8000 } },
-            inf_granary:   { kind: 'food',    val: 2, res: { Infernite: 2000, Graphene: 50000 } },
-            inf_treasury:  { kind: 'tax',     val: 2, res: { Bolognium: 20000, Vitreloy: 20000 } },
-            inf_archive:   { kind: 'know',    val: 1, res: { Orichalcum: 50000, Aerogel: 25000 } },
-            inf_forge:     { kind: 'army',    val: 2, res: { Adamantite: 25000, Infernite: 5000 } },
-            inf_fertility: { kind: 'growth',  val: 3, res: { Nano_Tube: 10000, Stanene: 100000 } },
-            inf_soul:      { kind: 'morale',  val: 1, res: { Soul_Gem: 5, Elerium: 5000 } },
-            inf_spirit:    { kind: 'minmorale', val: 1, max: 30, res: { Soul_Gem: 8, Iridium: 250000 } },
-            inf_ledger:    { kind: 'reward',  val: 1, res: { Bolognium: 40000, Orichalcum: 60000 } }
+            inf_lattice:   { kind: 'storage', val: 1, res: { Neutronium: 5000, Adamantite: 8000 }, ex: { sigils: 20 } },
+            inf_granary:   { kind: 'food',    val: 2, res: { Infernite: 2000, Graphene: 50000 }, ex: { sigils: 15 } },
+            inf_treasury:  { kind: 'tax',     val: 2, res: { Bolognium: 20000, Vitreloy: 20000 }, ex: { sigils: 20 } },
+            inf_archive:   { kind: 'know',    val: 1, res: { Orichalcum: 50000, Aerogel: 25000 }, ex: { shards: 10 } },
+            inf_forge:     { kind: 'army',    val: 2, res: { Adamantite: 25000, Infernite: 5000 }, ex: { sigils: 25 } },
+            inf_fertility: { kind: 'growth',  val: 3, res: { Nano_Tube: 10000, Stanene: 100000 }, ex: { shards: 10 } },
+            inf_soul:      { kind: 'morale',  val: 1, res: { Soul_Gem: 5, Elerium: 5000 }, ex: { relics: 2 } },
+            inf_spirit:    { kind: 'minmorale', val: 1, max: 30, res: { Soul_Gem: 8, Iridium: 250000 }, ex: { relics: 3 } },
+            inf_ledger:    { kind: 'reward',  val: 1, res: { Bolognium: 40000, Orichalcum: 60000 }, ex: { shards: 25 } }
         }
     },
     harmony: {
@@ -117,6 +117,8 @@ export function exShopCost(shop, key){
     if (exShops[shop].cur === 'res'){
         let c = {};
         Object.keys(it.res).forEach(function(r){ c[r] = Math.round(it.res[r] * mult); });
+        // and the fork's own currencies (Hell Sigils, Abyss Shards, Pharaoh Relics), doubling the same way
+        Object.keys(it.ex || {}).forEach(function(r){ c[r] = Math.round(it.ex[r] * mult); });
         return c;
     }
     let c = {};

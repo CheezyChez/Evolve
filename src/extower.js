@@ -415,7 +415,8 @@ export function eclipseBonus(kind){
 function golemStats(){
     let st = eclipseState();
     let power = 2e5 * (1 + exPermBonus('golem') / 100) * (1 + eclipseBonus('golem_run') / 100);
-    return { power: power, hp: 1e9, rate: 0.9 * (1 + eclipseBonus('golem_rate') / 100), range: 26, speed: 9, kind: 'golem', ai: 'kite', immortal: true, r: 3.2 };
+    // golems walk up and punch (melee); 10 hits stun one for 2.5 seconds
+    return { power: power, hp: 1e9, rate: 0.9 * (1 + eclipseBonus('golem_rate') / 100), range: 5, speed: 11, kind: 'golem', ai: 'melee', immortal: true, stunAfter: 10, r: 3.2 };
 }
 function eclipseHp(f){ return 6e5 * (1.13 ** (f - 1)); }
 function startEclipseArena(st){
@@ -916,11 +917,23 @@ export function spireTick(){
         let active = Math.min(mechs.length, global.portal.mechbay.active || mechs.length);
         let colors = { small: '#90a4ae', medium: '#78909c', large: '#607d8b', titan: '#455a64', collector: '#a1887f' };
         // every mech shows up (up to 48 figures, then they are drawn as squads)
-        let bySize = {};
-        mechs.slice(0, active).forEach(m => bySize[m.size] = (bySize[m.size] || 0) + 1);
-        Object.keys(bySize).forEach(function(size){
-            let r = { small: 2.2, medium: 2.8, large: 3.4, titan: 4.4, collector: 2.4 }[size] || 2.6;
-            arenaAddAllies(a, { n: bySize[size], kind: 'mech', power: 1, hp: 1e9, rate: 1.2, range: 40, speed: 8, r: r, color: colors[size] || '#7f8c9a', immortal: true });
+        // mechs are grouped by size and weapons, so each weapon looks and shoots its own way
+        let groups = {};
+        mechs.slice(0, active).forEach(function(m){
+            let w = (m.hardpoint && m.hardpoint.length ? m.hardpoint : ['laser']).slice(0, 2);
+            let key = m.size + '|' + w.join(',');
+            if (!groups[key]){ groups[key] = { size: m.size, weapons: w, n: 0 }; }
+            groups[key].n++;
+        });
+        Object.keys(groups).forEach(function(key){
+            let gr = groups[key];
+            let r = { small: 2.2, medium: 2.8, large: 3.4, titan: 4.4, collector: 2.4 }[gr.size] || 2.6;
+            let w0 = gr.weapons[0] || 'laser';
+            // close range weapons walk up, long range ones hang back
+            let range = { flame: 16, shotgun: 20, sonic: 24, tesla: 26, claws: 6, axe: 6, hammer: 6, fire: 18, acid: 18, venom: 18 }[w0] || (w0 === 'missile' ? 55 : 40);
+            let rate = { kinetic: 2.4, shotgun: 1, missile: 0.5, flame: 4, plasma: 0.8, tesla: 1.4, sonic: 1, laser: 1.6 }[w0] || 1.2;
+            arenaAddAllies(a, { n: gr.n, kind: 'mech', weapons: gr.weapons, power: 1, hp: 1e9, rate: rate, range: range, speed: 8, r: r, color: colors[gr.size] || '#7f8c9a', immortal: true,
+                ai: ['claws','axe','hammer'].includes(w0) ? 'melee' : 'kite' });
         });
         let boss = sp.boss || 'crazed';
         let name = loc(`portal_mech_boss_${boss}`);

@@ -7,7 +7,10 @@ export const changeList = [
         date: `12/17/2026`,
         changes: [
             `ARPA projects no longer overlap, each has its own job: Frontier Fort houses soldiers (6 each in normal runs, no more army %), Skyscraper gives taxes, Grand Shipyard gives storage (+4% each, no more taxes), Grand Hotel gives morale and +3% population growth each (no more taxes), Grand Observatory cuts Knowledge costs, and the Colosseum gives army strength and minimum morale.`,
-            `Eclipse Scrolls (-3% Knowledge costs) removed from the Eclipse Temple upgrades: Knowledge costs were already cut a lot by other bonuses.`
+            `Eclipse Scrolls (-3% Knowledge costs) removed from the Eclipse Temple upgrades: Knowledge costs were already cut a lot by other bonuses.`,
+            `Golems now look like stone golems (rocky body, boulder fists, glowing eyes) and fight up close with punches instead of shooting. They still can't be destroyed, but every 10 hits a golem is stunned for 2.5 seconds and can't move or attack.`,
+            `Spire battle: every mech weapon now looks and shoots differently. Lasers fire red beams, kinetic guns fire fast tracers, shotguns fire spreads of pellets, missile pods launch smoking rockets that explode, flamethrowers spray fire up close, plasma cannons fire glowing orbs, sonic guns send out sound waves, and tesla coils zap with lightning. Mechs with two weapons switch between them.`,
+            `Permanent Upgrades now also cost the fork's own currencies, doubling each level like the rest: storage, food, tax and army upgrades take Hell Sigils, Knowledge, growth and reward upgrades take Abyss Shards, and morale upgrades take Pharaoh Relics.`
         ]
     },
     {

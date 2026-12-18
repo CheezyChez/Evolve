@@ -67,7 +67,7 @@ function addSide(a, side, o){
             boss: !!o.boss, ai: o.ai || (side === 'ally' ? 'kite' : 'melee'), color: o.color || null,
             strafe: Math.random() < 0.5 ? 1 : -1, strafeT: rnd(1, 3), alive: true, wounded: false, hitT: 0,
             special: o.special || null, specialCd: rnd(3, 6), dash: 0, label: o.label || '', armor: o.armor || 0,
-            snow: !!o.snow, immortal: !!o.immortal
+            snow: !!o.snow, immortal: !!o.immortal, weapons: o.weapons || null, shotN: 0, stunAfter: o.stunAfter || 0, hits: 0, stun: 0, atkT: 0
         };
         a.units.push(u);
         made.push(u);
@@ -146,6 +146,15 @@ function damage(a, target, amount, from){
     if (target.armor){ amount *= (1 - target.armor); }
     if (target.immortal || (a.indestructible && target.side === 'ally')){
         target.hitT = 0.15;
+        // golems can't be broken, but enough hits knock them out for a moment
+        if (target.stunAfter && target.stun <= 0){
+            target.hits++;
+            if (target.hits >= target.stunAfter){
+                target.hits = 0;
+                target.stun = 2.5;
+                a.fx.push({ t: 'stun', x: target.x, y: target.y, age: 0 });
+            }
+        }
         return;
     }
     let before = aliveCount(target);
@@ -178,10 +187,44 @@ function fire(a, u, target, opts){
     a.shots.push({
         x: u.x, y: u.y, vx: dx / d * speed, vy: dy / d * speed, life: Math.min(3, (d + 10) / speed),
         side: u.side, dmg: opts.dmg !== undefined ? opts.dmg : u.power * aliveCount(u) * (u.wounded ? 0.75 : 1),
-        target: opts.homing || u.side === 'ally' ? target : null, r: opts.r || (u.boss ? 1.6 : 0.8),
-        color: opts.color || null, aoe: opts.aoe || 0, snow: u.snow
+        target: opts.straight ? null : (opts.homing || u.side === 'ally' ? target : null), r: opts.r || (u.boss ? 1.6 : 0.8),
+        color: opts.color || null, aoe: opts.aoe || 0, snow: u.snow, w: opts.w || null, age: 0
     });
     u.face = Math.atan2(dy, dx);
+}
+
+// Spire mechs: every weapon has its own shot (mechs with two weapons take turns)
+const weaponAlias = { fire: 'flame', magma: 'flame', shock: 'tesla', venom: 'acid', ice: 'cold', iron: 'kinetic', stone: 'rock', flesh: 'acid' };
+function fireWeapon(a, u, target){
+    let w = u.weapons[u.shotN++ % u.weapons.length];
+    w = weaponAlias[w] || w;
+    let dmg = u.power * aliveCount(u);
+    let dx = target.x - u.x, dy = target.y - u.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    let ang = Math.atan2(dy, dx);
+    let aim = function(off, dist){ return { x: u.x + Math.cos(ang + off) * dist, y: u.y + Math.sin(ang + off) * dist }; };
+    switch (w){
+        case 'laser': fire(a, u, target, { speed: 170, w: 'laser', dmg: dmg }); break;
+        case 'kinetic': fire(a, u, target, { speed: 110, w: 'kinetic', dmg: dmg, r: 0.5 }); break;
+        case 'shotgun':
+            for (let k = -2; k <= 2; k++){ fire(a, u, aim(k * 0.12, d), { speed: 85, w: 'pellet', dmg: dmg / 5, r: 0.4, straight: true }); }
+            break;
+        case 'missile': fire(a, u, target, { speed: 38, w: 'missile', dmg: dmg, aoe: 5, r: 0.8 }); break;
+        case 'flame':
+            for (let k = 0; k < 3; k++){ fire(a, u, aim(rnd(-0.25, 0.25), d), { speed: rnd(30, 40), w: 'flame', dmg: dmg / 3, r: 0.9, straight: true }); }
+            break;
+        case 'plasma': fire(a, u, target, { speed: 55, w: 'plasma', dmg: dmg, r: 1.3 }); break;
+        case 'sonic': fire(a, u, target, { speed: 60, w: 'sonic', dmg: dmg, r: 1.6, straight: true }); break;
+        case 'tesla':
+            // lightning hits right away
+            damage(a, target, dmg, u);
+            a.fx.push({ t: 'zap', x: u.x, y: u.y, x2: target.x, y2: target.y, age: 0, seed: Math.random() * 100 });
+            u.face = ang;
+            break;
+        case 'cold': fire(a, u, target, { speed: 75, w: 'cold', dmg: dmg, r: 0.7 }); break;
+        case 'acid': fire(a, u, target, { speed: 45, w: 'acid', dmg: dmg, r: 1 }); break;
+        case 'rock': fire(a, u, target, { speed: 50, w: 'rock', dmg: dmg, r: 1.1 }); break;
+        default: fire(a, u, target, { w: 'laser', speed: 170, dmg: dmg });
+    }
 }
 
 function step(a, dt){
@@ -197,6 +240,12 @@ function step(a, dt){
         let u = a.units[i];
         if (!u.alive){ continue; }
         if (u.hitT > 0){ u.hitT -= dt; }
+        if (u.atkT > 0){ u.atkT -= dt; }
+        if (u.stun > 0){
+            // stunned: can't move or attack until it wears off
+            u.stun -= dt;
+            continue;
+        }
         let foeSide = u.side === 'ally' ? 'enemy' : 'ally';
         let n = a.state === 'fight' ? nearest(a, u, foeSide) : null;
         let spd = u.speed * (u.wounded ? 0.55 : 1);
@@ -231,7 +280,7 @@ function step(a, dt){
                 }
                 u.cd -= dt;
                 if (u.cd <= 0 && d <= u.range){
-                    fire(a, u, t);
+                    if (u.weapons){ fireWeapon(a, u, t); } else { fire(a, u, t); }
                     u.cd = 1 / rate * rnd(0.85, 1.15);
                 }
             }
@@ -246,6 +295,7 @@ function step(a, dt){
                 if (u.cd <= 0 && d <= u.r + t.r + 1.5){
                     damage(a, t, u.power * aliveCount(u), u);
                     a.fx.push({ t: 'slash', x: t.x, y: t.y, age: 0, ang: Math.atan2(dy, dx) });
+                    u.atkT = 0.25;
                     u.cd = 1 / rate;
                 }
                 u.face = Math.atan2(dy, dx);
@@ -311,7 +361,7 @@ function step(a, dt){
             let sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
             s.vx = s.vx * 0.7 + dx / d * sp * 0.3; s.vy = s.vy * 0.7 + dy / d * sp * 0.3;
         }
-        s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+        s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; s.age += dt;
         let hit = null;
         for (let j = 0; j < a.units.length; j++){
             let v = a.units[j];
@@ -563,6 +613,7 @@ function draw(ctx, a, now, opts){
             ctx.beginPath(); ctx.arc(s.x, s.y, 0.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
             return;
         }
+        if (s.w){ drawWeaponShot(ctx, s); return; }
         if (s.side === 'ally'){
             ctx.strokeStyle = s.color || (theme === 'eclipse' || theme === 'pyramid' ? '#ffe28a' : '#fff59d'); ctx.lineWidth = 0.45;
             ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.025, s.y - s.vy * 0.025); ctx.stroke();
@@ -588,6 +639,23 @@ function draw(ctx, a, now, opts){
         else if (f.t === 'boom'){
             ctx.strokeStyle = `rgba(255,140,60,${1 - p})`; ctx.lineWidth = 0.8;
             ctx.beginPath(); ctx.arc(f.x, f.y, (f.r || 6) * p, 0, Math.PI * 2); ctx.stroke();
+        }
+        else if (f.t === 'zap'){
+            // jagged lightning bolt
+            ctx.strokeStyle = `rgba(140,200,255,${1 - p})`; ctx.lineWidth = 0.5;
+            ctx.beginPath(); ctx.moveTo(f.x, f.y);
+            let segs = 6;
+            for (let k = 1; k < segs; k++){
+                let q = k / segs, j = Math.sin(f.seed + k * 7.3) * 2;
+                let nx = -(f.y2 - f.y), ny = f.x2 - f.x, nl = Math.sqrt(nx * nx + ny * ny) || 1;
+                ctx.lineTo(f.x + (f.x2 - f.x) * q + nx / nl * j, f.y + (f.y2 - f.y) * q + ny / nl * j);
+            }
+            ctx.lineTo(f.x2, f.y2); ctx.stroke();
+            ctx.fillStyle = `rgba(200,230,255,${1 - p})`; ctx.beginPath(); ctx.arc(f.x2, f.y2, 1 + p, 0, Math.PI * 2); ctx.fill();
+        }
+        else if (f.t === 'stun'){
+            ctx.strokeStyle = `rgba(255,226,138,${1 - p})`; ctx.lineWidth = 0.5;
+            ctx.beginPath(); ctx.arc(f.x, f.y, 2 + p * 4, 0, Math.PI * 2); ctx.stroke();
         }
         else if (f.t === 'slash'){
             ctx.strokeStyle = `rgba(255,255,255,${1 - p})`; ctx.lineWidth = 0.5;
@@ -616,6 +684,131 @@ function draw(ctx, a, now, opts){
         ctx.fillStyle = '#ffd66b'; ctx.font = '6px Lato, sans-serif'; ctx.textAlign = 'center';
         ctx.fillText(a.banner, W / 2, H / 2 + 1.5);
         ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+    }
+}
+
+// The gun on top of a mech: each weapon has its own shape and color
+function drawMechGun(ctx, w, x, y, s){
+    switch (w){
+        case 'laser':
+            ctx.fillStyle = '#3a3f47'; ctx.fillRect(x, y - 0.35 * s, 3.6 * s, 0.7 * s);
+            ctx.fillStyle = '#ff3b3b'; ctx.fillRect(x + 3.2 * s, y - 0.3 * s, 0.6 * s, 0.6 * s);
+            break;
+        case 'kinetic':
+            ctx.fillStyle = '#2b2b2b'; ctx.fillRect(x, y - 0.6 * s, 3 * s, 1.2 * s);
+            ctx.fillStyle = '#555'; ctx.fillRect(x + 3 * s, y - 0.45 * s, 0.6 * s, 0.25 * s); ctx.fillRect(x + 3 * s, y + 0.2 * s, 0.6 * s, 0.25 * s);
+            break;
+        case 'shotgun':
+            ctx.fillStyle = '#4a3a2a'; ctx.fillRect(x, y - 0.7 * s, 2.6 * s, 1.4 * s);
+            ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.moveTo(x + 2.6 * s, y - 0.7 * s); ctx.lineTo(x + 3.4 * s, y - 1.1 * s); ctx.lineTo(x + 3.4 * s, y + 1.1 * s); ctx.lineTo(x + 2.6 * s, y + 0.7 * s); ctx.fill();
+            break;
+        case 'missile':
+            ctx.fillStyle = '#5d6b3a'; ctx.fillRect(x - 0.4 * s, y - 1 * s, 2.4 * s, 2 * s);
+            ctx.fillStyle = '#c0392b';
+            [-0.5, 0.5].forEach(function(o){ ctx.beginPath(); ctx.arc(x + 2 * s, y + o * s, 0.35 * s, 0, Math.PI * 2); ctx.fill(); });
+            break;
+        case 'flame':
+            ctx.fillStyle = '#7a4a1a'; ctx.fillRect(x, y - 0.45 * s, 2.4 * s, 0.9 * s);
+            ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x + 2.6 * s, y, 0.45 * s, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(x - 0.6 * s, y, 0.7 * s, 0, Math.PI * 2); ctx.fill();   // fuel tank
+            break;
+        case 'plasma':
+            ctx.fillStyle = '#2e4a5a'; ctx.fillRect(x, y - 0.6 * s, 2.8 * s, 1.2 * s);
+            ctx.fillStyle = '#7dffd8'; ctx.beginPath(); ctx.arc(x + 1.4 * s, y, 0.45 * s, 0, Math.PI * 2); ctx.arc(x + 3 * s, y, 0.5 * s, 0, Math.PI * 2); ctx.fill();
+            break;
+        case 'sonic':
+            ctx.fillStyle = '#4a3a6a'; ctx.fillRect(x, y - 0.4 * s, 1.6 * s, 0.8 * s);
+            ctx.fillStyle = '#c8aaff'; ctx.beginPath(); ctx.moveTo(x + 1.6 * s, y - 0.4 * s); ctx.lineTo(x + 3 * s, y - 1.2 * s); ctx.lineTo(x + 3 * s, y + 1.2 * s); ctx.lineTo(x + 1.6 * s, y + 0.4 * s); ctx.fill();
+            break;
+        case 'tesla':
+            ctx.fillStyle = '#3a4450'; ctx.fillRect(x, y - 0.25 * s, 2.4 * s, 0.5 * s);
+            ctx.strokeStyle = '#b87333'; ctx.lineWidth = 0.3 * s;
+            for (let k = 0; k < 3; k++){ ctx.beginPath(); ctx.arc(x + (0.6 + k * 0.7) * s, y, 0.55 * s, 0, Math.PI * 2); ctx.stroke(); }
+            ctx.fillStyle = '#8cc8ff'; ctx.beginPath(); ctx.arc(x + 2.7 * s, y, 0.45 * s, 0, Math.PI * 2); ctx.fill();
+            break;
+        case 'claws':
+            ctx.strokeStyle = '#d0d0d0'; ctx.lineWidth = 0.35 * s;
+            [-0.6, 0, 0.6].forEach(function(o){ ctx.beginPath(); ctx.moveTo(x, y + o * s); ctx.quadraticCurveTo(x + 2 * s, y + o * s, x + 2.6 * s, y + (o + 0.5) * s); ctx.stroke(); });
+            break;
+        case 'axe':
+            ctx.fillStyle = '#6b4a2a'; ctx.fillRect(x, y - 0.2 * s, 2.6 * s, 0.4 * s);
+            ctx.fillStyle = '#c0c6cc'; ctx.beginPath(); ctx.moveTo(x + 2 * s, y - 0.2 * s); ctx.quadraticCurveTo(x + 3.4 * s, y - 1.6 * s, x + 2.4 * s, y - 1.6 * s); ctx.lineTo(x + 2 * s, y); ctx.fill();
+            break;
+        case 'hammer':
+            ctx.fillStyle = '#6b4a2a'; ctx.fillRect(x, y - 0.2 * s, 2.4 * s, 0.4 * s);
+            ctx.fillStyle = '#7f8c8d'; ctx.fillRect(x + 2.2 * s, y - 1 * s, 1 * s, 2 * s);
+            break;
+        case 'cold':
+            ctx.fillStyle = '#3a5a7a'; ctx.fillRect(x, y - 0.5 * s, 2.6 * s, 1 * s);
+            ctx.fillStyle = '#bfe9ff'; ctx.beginPath(); ctx.moveTo(x + 2.6 * s, y - 0.5 * s); ctx.lineTo(x + 3.6 * s, y); ctx.lineTo(x + 2.6 * s, y + 0.5 * s); ctx.fill();
+            break;
+        case 'acid':
+            ctx.fillStyle = '#3a5a2a'; ctx.fillRect(x, y - 0.5 * s, 2.6 * s, 1 * s);
+            ctx.fillStyle = '#8fe33a'; ctx.beginPath(); ctx.arc(x + 2.8 * s, y, 0.5 * s, 0, Math.PI * 2); ctx.fill();
+            break;
+        case 'rock':
+            ctx.fillStyle = '#5a4a3a'; ctx.fillRect(x, y - 0.6 * s, 2.2 * s, 1.2 * s);
+            ctx.fillStyle = '#8d7a62'; ctx.fillRect(x + 2.2 * s, y - 0.8 * s, 1.2 * s, 1.6 * s);
+            break;
+        default:
+            ctx.fillStyle = '#2b2b2b'; ctx.fillRect(x, y - 0.6 * s, 3.4 * s, 1.2 * s);
+    }
+}
+
+function drawWeaponShot(ctx, s){
+    let ang = Math.atan2(s.vy, s.vx);
+    switch (s.w){
+        case 'laser':
+            ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 0.5;
+            ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.05, s.y - s.vy * 0.05); ctx.stroke();
+            ctx.strokeStyle = '#ffd0d0'; ctx.lineWidth = 0.2; ctx.stroke();
+            break;
+        case 'kinetic':
+            ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 0.35;
+            ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.012, s.y - s.vy * 0.012); ctx.stroke();
+            break;
+        case 'pellet':
+            ctx.fillStyle = '#e0e0e0'; ctx.beginPath(); ctx.arc(s.x, s.y, 0.35, 0, Math.PI * 2); ctx.fill();
+            break;
+        case 'missile':
+            ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(ang);
+            ctx.fillStyle = 'rgba(180,180,180,.45)'; ctx.beginPath(); ctx.arc(-2.2, 0, 0.7, 0, Math.PI * 2); ctx.arc(-3.4, 0, 0.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ff9f1a'; ctx.beginPath(); ctx.moveTo(-1.2, -0.3); ctx.lineTo(-2, 0); ctx.lineTo(-1.2, 0.3); ctx.fill();
+            ctx.fillStyle = '#d0d4d8'; ctx.fillRect(-1.2, -0.35, 2, 0.7);
+            ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(0.8, -0.35); ctx.lineTo(1.4, 0); ctx.lineTo(0.8, 0.35); ctx.fill();
+            ctx.restore();
+            break;
+        case 'flame': {
+            let g = Math.min(1, s.age / 0.5);
+            ctx.fillStyle = `rgba(255,${Math.round(200 - g * 140)},40,${0.9 - g * 0.5})`;
+            ctx.beginPath(); ctx.arc(s.x, s.y, 0.6 + g * 1.6, 0, Math.PI * 2); ctx.fill();
+            break;
+        }
+        case 'plasma':
+            ctx.fillStyle = 'rgba(80,255,200,.3)'; ctx.beginPath(); ctx.arc(s.x, s.y, 2, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#7dffd8'; ctx.beginPath(); ctx.arc(s.x, s.y, 1.1, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(s.x, s.y, 0.45, 0, Math.PI * 2); ctx.fill();
+            break;
+        case 'sonic': {
+            ctx.strokeStyle = 'rgba(200,170,255,.85)'; ctx.lineWidth = 0.35;
+            let rr = 1.2 + s.age * 4;
+            for (let k = 0; k < 3; k++){
+                ctx.beginPath(); ctx.arc(s.x - Math.cos(ang) * k * 0.9, s.y - Math.sin(ang) * k * 0.9, rr - k * 0.4, ang - 0.7, ang + 0.7); ctx.stroke();
+            }
+            break;
+        }
+        case 'cold':
+            ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(ang);
+            ctx.fillStyle = '#bfe9ff'; ctx.beginPath(); ctx.moveTo(1.2, 0); ctx.lineTo(-0.8, -0.45); ctx.lineTo(-1.6, 0); ctx.lineTo(-0.8, 0.45); ctx.fill();
+            ctx.restore();
+            break;
+        case 'acid':
+            ctx.fillStyle = '#8fe33a'; ctx.beginPath(); ctx.arc(s.x, s.y, 0.9, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(143,227,58,.4)'; ctx.beginPath(); ctx.arc(s.x - s.vx * 0.03, s.y - s.vy * 0.03, 0.6, 0, Math.PI * 2); ctx.fill();
+            break;
+        case 'rock':
+            ctx.fillStyle = '#8d7a62'; ctx.fillRect(s.x - 0.8, s.y - 0.8, 1.6, 1.6);
+            break;
     }
 }
 
@@ -669,14 +862,59 @@ function drawAlly(ctx, u, x, y, t, theme){
     ctx.save();
     ctx.translate(x, y);
     if (u.kind === 'golem'){
-        let s = 1.4;
-        ctx.fillStyle = flash ? '#fff' : '#b08d57';
-        ctx.fillRect(-2.4 * s, -2.4 * s, 4.8 * s, 4.8 * s);
-        ctx.fillStyle = '#7a5f36'; ctx.fillRect(-1.2 * s, -1.2 * s, 2.4 * s, 2.4 * s);
+        // stone golem seen from above: rocky shoulders, big boulder fists that punch, glowing sun-core eyes
+        let s = (u.r || 3.2) / 3.2;
+        let stone = flash ? '#ffffff' : (u.stun > 0 ? '#8c7a5c' : '#a98c5a');
+        let dark = '#6b5433';
+        let punch = u.atkT > 0 ? Math.sin((u.atkT / 0.25) * Math.PI) * 1.6 : 0;
+        let stride = Math.sin((u.walk || 0) * 0.6) * 0.5;
         ctx.rotate(ang);
-        ctx.fillStyle = '#ffd66b'; ctx.fillRect(2 * s, -0.5, 2.5, 1);           // sun-beam staff
+        ctx.scale(s, s);
+        // feet
+        ctx.fillStyle = dark;
+        ctx.fillRect(-2.2 + stride, -1.7, 1.4, 1.1); ctx.fillRect(-2.2 - stride, 0.6, 1.4, 1.1);
+        // body: a chunky rock with cracks
+        ctx.fillStyle = stone;
+        ctx.beginPath();
+        ctx.moveTo(1.4, -1.9); ctx.lineTo(0.2, -2.6); ctx.lineTo(-1.6, -2.2); ctx.lineTo(-2.1, 0);
+        ctx.lineTo(-1.6, 2.2); ctx.lineTo(0.2, 2.6); ctx.lineTo(1.4, 1.9); ctx.lineTo(1.8, 0); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = dark; ctx.lineWidth = 0.22;
+        ctx.beginPath(); ctx.moveTo(-1.2, -1.2); ctx.lineTo(-0.3, -0.4); ctx.lineTo(-0.9, 0.6); ctx.moveTo(0.4, 1.0); ctx.lineTo(-0.2, 1.8); ctx.stroke();
+        // glowing core in the chest
+        ctx.fillStyle = u.stun > 0 ? '#7a6a40' : '#ffcf5c';
+        ctx.beginPath(); ctx.arc(-0.4, 0, 0.45, 0, Math.PI * 2); ctx.fill();
+        // arms: one punches forward when it hits, the other swings back
+        ctx.fillStyle = stone;
+        ctx.beginPath(); ctx.arc(1.3 + punch, -2.4, 1.05, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(1.0 - punch * 0.4, 2.4, 1.05, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = dark; ctx.lineWidth = 0.2;
+        ctx.beginPath(); ctx.arc(1.3 + punch, -2.4, 1.05, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(1.0 - punch * 0.4, 2.4, 1.05, 0, Math.PI * 2); ctx.stroke();
+        // head with two glowing eyes
+        ctx.fillStyle = flash ? '#ffffff' : '#94784a';
+        ctx.fillRect(0.6, -0.8, 1.3, 1.6);
+        ctx.fillStyle = u.stun > 0 ? '#555' : '#ffe28a';
+        ctx.fillRect(1.55, -0.55, 0.35, 0.3); ctx.fillRect(1.55, 0.25, 0.35, 0.3);
         ctx.restore();
-        ctx.fillStyle = '#ffe28a'; ctx.beginPath(); ctx.arc(x, y - 0.4, 0.6, 0, Math.PI * 2); ctx.fill();
+        if (u.stun > 0){
+            // dizzy stars spinning over a stunned golem
+            ctx.fillStyle = '#ffe28a';
+            for (let k = 0; k < 3; k++){
+                let ang2 = t * 5 + k * Math.PI * 2 / 3;
+                let sx = x + Math.cos(ang2) * 2.2 * s, sy = y - 3.6 * s + Math.sin(ang2) * 0.7;
+                ctx.beginPath();
+                for (let q = 0; q < 5; q++){
+                    let a1 = q * Math.PI * 2 / 5 - Math.PI / 2, a2 = a1 + Math.PI / 5;
+                    ctx.lineTo(sx + Math.cos(a1) * 0.7, sy + Math.sin(a1) * 0.7);
+                    ctx.lineTo(sx + Math.cos(a2) * 0.3, sy + Math.sin(a2) * 0.3);
+                }
+                ctx.closePath(); ctx.fill();
+            }
+        }
+        if (u.count > 1 && !arenaOpts.lite){
+            ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '2px Lato, sans-serif';
+            ctx.fillText(aliveCount(u), x + 3 * s, y - 2.4 * s);
+        }
         return;
     }
     if (u.kind === 'mech'){
@@ -685,7 +923,11 @@ function drawAlly(ctx, u, x, y, t, theme){
         ctx.fillStyle = flash ? '#fff' : (u.color || '#7f8c9a');
         ctx.fillRect(-2.6 * s, -2.2 * s, 4.6 * s, 4.4 * s);
         ctx.fillStyle = '#3a4450'; ctx.fillRect(-3.2 * s, -2.8 * s, 1.4 * s, 5.6 * s);     // treads
-        ctx.fillStyle = '#2b2b2b'; ctx.fillRect(1.5 * s, -0.6 * s, 3.4 * s, 1.2 * s);      // cannon
+        let ws = u.weapons || ['kinetic'];
+        ws.forEach(function(w, i){
+            let oy = ws.length > 1 ? (i ? 1.2 : -1.2) * s : 0;
+            drawMechGun(ctx, weaponAlias[w] || w, 1.5 * s, oy, s);
+        });
         ctx.fillStyle = '#ffcf5c'; ctx.beginPath(); ctx.arc(-0.2 * s, 0, 0.9 * s, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
         return;
