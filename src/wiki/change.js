@@ -3,6 +3,13 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.16`,
+        date: `12/17/2026`,
+        changes: [
+            `Government v2: the new Government Reforms research (after Virtual Reality and Technocracy, 750,000 Knowledge) upgrades every government into its II tier (Autocracy II, Democracy II, ... Concord II). All bonuses are 25% bigger and all drawbacks are halved.`
+        ]
+    },
+    {
         version: `3.0.15`,
         date: `12/17/2026`,
         changes: [

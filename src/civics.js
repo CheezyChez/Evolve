@@ -175,6 +175,7 @@ const government_desc = (function(type){
         concord: loc('govern_concord_effect',govEffect.concord()),
     };
     let effect = desc[type];
+    if (govV2() && type !== 'anarchy' && effect){ effect += ` ${loc('govern_v2_note')}`; }
     if (global.race.universe === 'evil'){
         switch (type){
             case 'autocracy':
@@ -325,6 +326,24 @@ export const govEffect = {
     }
 }
 
+// Government v2 (Government Reforms research): every government is reformed into its "II" tier.
+// Each number is either a bonus (raised by a quarter) or a drawback (halved).
+const govV2Kinds = {
+    autocracy: 'db', democracy: 'bd', oligarchy: 'db', theocracy: 'bdd', republic: 'bb', socialist: 'bbdd', corpocracy: 'bbbdb',
+    technocracy: 'bdb', federation: 'bbb', magocracy: 'bb', dictator: 'dbb', tribal: 'bbd', stratocracy: 'bdd', meritocracy: 'bbd',
+    ecotopia: 'bbd', concord: 'bbbbb'
+};
+export function govV2(){ return global.tech['gov_v2'] ? true : false; }
+Object.keys(govV2Kinds).forEach(function(k){
+    let base = govEffect[k];
+    govEffect[k] = function(){
+        let r = base.apply(this, arguments);
+        if (!govV2()){ return r; }
+        let kinds = govV2Kinds[k];
+        return r.map(function(v, i){ return kinds[i] === 'd' ? Math.round(v * 50) / 100 : Math.round(v * 125) / 100; });
+    };
+});
+
 // Expansion 3.0: the new governments' bonuses (percent), added to exBonus
 exHooks.govBonus = function(kind){
     if (!global.civic || !global.civic.govern){ return 0; }
@@ -372,8 +391,9 @@ function government(govern){
         data: global.civic['govern'],
         filters: {
             govern(type){
-                if (global.race.universe === 'evil' && type === 'democracy'){ return loc(`govern_managed_democracy`); } 
-                return loc(`govern_${type}`);
+                let v2 = govV2() && type !== 'anarchy' ? ' II' : '';
+                if (global.race.universe === 'evil' && type === 'democracy'){ return loc(`govern_managed_democracy`) + v2; } 
+                return loc(`govern_${type}`) + v2;
             },
             set(g){
                 return g === 'anarchy' ? loc('civics_set_gov') : loc('civics_revolution');

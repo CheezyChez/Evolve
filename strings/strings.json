@@ -12944,5 +12944,8 @@
   "ex3_demon_lord": "Elder Demon Lord",
   "ex3_waygate_banner": "Your mechs charge through the Waygate!",
   "ex3_waygate_sub": "Demon Lord: %0% \u00b7 %1",
-  "tech_ex_gov_effect": "Allows your people to form a new type of government: %0."
+  "tech_ex_gov_effect": "Allows your people to form a new type of government: %0.",
+  "tech_ex_gov_reform": "Government Reforms",
+  "tech_ex_gov_reform_effect": "Reforms every type of government into its stronger II tier: all of its bonuses are 25% bigger and all of its drawbacks are halved.",
+  "govern_v2_note": "(Reformed II tier: bonuses +25%, drawbacks halved.)"
 }

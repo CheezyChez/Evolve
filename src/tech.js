@@ -3198,6 +3198,26 @@ const techs = {
             return false;
         }
     },
+    // Government v2: every government is reformed into its stronger "II" tier
+    ex_gov_reform: {
+        id: 'tech-ex_gov_reform',
+        title: loc('tech_ex_gov_reform'),
+        desc: loc('tech_ex_gov_reform'),
+        category: 'government',
+        era: 'deep_space',
+        reqs: { govern: 3, high_tech: 12 },
+        grant: ['gov_v2',1],
+        cost: {
+            Knowledge(){ return 750000; }
+        },
+        effect: loc('tech_ex_gov_reform_effect'),
+        action(){
+            if (payCosts($(this)[0])){
+                return true;
+            }
+            return false;
+        }
+    },
     // Expansion 3.0 governments are researched later on (they used to be open from the start)
     ex_gov_eco: {
         id: 'tech-ex_gov_eco',
