@@ -67,7 +67,7 @@ function addSide(a, side, o){
             boss: !!o.boss, ai: o.ai || (side === 'ally' ? 'kite' : 'melee'), color: o.color || null,
             strafe: Math.random() < 0.5 ? 1 : -1, strafeT: rnd(1, 3), alive: true, wounded: false, hitT: 0,
             special: o.special || null, specialCd: rnd(3, 6), dash: 0, label: o.label || '', armor: o.armor || 0,
-            snow: !!o.snow, immortal: !!o.immortal, weapons: o.weapons || null, shotN: 0, stunAfter: o.stunAfter || 0, hits: 0, stun: 0, atkT: 0
+            snow: !!o.snow, immortal: !!o.immortal, summonGap: o.summonGap || 0, weapons: o.weapons || null, shotN: 0, stunAfter: o.stunAfter || 0, hits: 0, stun: 0, atkT: 0
         };
         a.units.push(u);
         made.push(u);
@@ -446,7 +446,17 @@ function special(a, u, t){
             fire(a, u, t, { speed: 80, dmg: u.power * 2.5 * aliveCount(u), r: 1, color: '#e07bff', homing: true });
             break;
         case 'summon':
-            if (a.cfg.onSummon){ a.cfg.onSummon(a, u); }
+            // summons have their own, longer wait (summonGap seconds); until then the boss fires a volley instead
+            if (a.cfg.onSummon && a.t - (u.lastSummon === undefined ? -1e9 : u.lastSummon) >= (u.summonGap || 12)){
+                u.lastSummon = a.t;
+                a.cfg.onSummon(a, u);
+            }
+            else {
+                for (let k = 0; k < 8; k++){
+                    let ang = Math.PI * 2 * k / 8 + a.t;
+                    fire(a, u, { x: u.x + Math.cos(ang) * 30, y: u.y + Math.sin(ang) * 30 }, { speed: 28, homing: false });
+                }
+            }
             break;
         case 'frost': {
             for (let k = 0; k < 14; k++){

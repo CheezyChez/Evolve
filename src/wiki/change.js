@@ -3,6 +3,15 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.9`,
+        date: `12/17/2026`,
+        changes: [
+            `The Pharaoh summons less often: at most every 20 seconds, 2 at a time (it fires a volley instead).`,
+            `Beating the Pharaoh now pays out right away: Eclipse Stones, Pharaoh Relics, a full treasury and the Pharaoh's Blessing (+50% Golem power this run per Pyramid level). Then you can enter the next Pyramid (4x tougher, bigger treasure), or do the Pharaoh reset as before.`,
+            `The Pyramid maze is easier to follow: a goal line with your depth, numbered ways on the map that match the buttons, a legend, dead ends crossed out and marked "not this way", and the Tomb shown at the top.`
+        ]
+    },
+    {
         version: `3.0.8`,
         date: `12/17/2026`,
         changes: [

@@ -458,7 +458,8 @@ export function eclipseBonus(kind){
 }
 function golemStats(){
     let st = eclipseState();
-    let power = 2e5 * (1 + exPermBonus('golem') / 100) * (1 + eclipseBonus('golem_run') / 100);
+    // the Pharaoh's Blessing: +50% golem power for each Pyramid level beaten this run
+    let power = 2e5 * (1 + exPermBonus('golem') / 100) * (1 + eclipseBonus('golem_run') / 100) * (1 + 0.5 * (st.blessed || 0));
     // golems walk up and punch (melee); 10 hits stun one for 2.5 seconds
     return { power: power, hp: 1e9, rate: 0.9 * (1 + eclipseBonus('golem_rate') / 100), range: 5, speed: 11, kind: 'golem', ai: 'melee', immortal: true, stunAfter: 10, r: 3.2 };
 }
@@ -553,8 +554,20 @@ export function pyramidState(){
     return st.pyr;
 }
 function nodeHp(n, p){
-    let base = 3e6 * (1.55 ** n.depth);
+    let base = 3e6 * (1.55 ** n.depth) * (4 ** ((p && p.level || 1) - 1));
     return n.kind === 'center' ? base * 3 : (n.kind === 'dead' ? base * 0.6 : base);
+}
+// after the Pharaoh: a new, deeper Pyramid (4x tougher, bigger treasure); the Pharaoh reset stays available
+export function pyramidDeeper(){
+    let st = eclipseState();
+    let p = pyramidState();
+    if (!p || !p.pharaoh || arenaGet('pyramid')){ return false; }
+    let next = genMaze(Math.floor(Math.random() * 200000) + 1);
+    next.level = (p.level || 1) + 1;
+    next.pharaoh = true;
+    st.pyr = next;
+    eclLog(loc('ex3_pyr_deeper_log',[next.level]));
+    return true;
 }
 export function pyramidMove(id){
     let p = pyramidState();
@@ -581,8 +594,8 @@ function startPyramidFight(p, n){
     let hp = nodeHp(n, p), dmg = 200 * (1.2 ** n.depth);
     if (n.kind === 'center'){
         spawnFoes(a, ['mummy','scarab','mummy','wraith'], 8, hp * 0.2, dmg);
-        spawnBoss(a, { kind: 'pharaoh', label: loc('ex3_pharaoh'), ai: 'ranged', range: 50, rate: 0.7, speed: 9, hp: hp * 20, power: dmg * 4, special: ['volley','summon','slam'], color: '#3a2a12', r: 8 });
-        a.cfg.onSummon = function(ar){ spawnFoes(ar, ['mummy','scarab'], 3, hp * 0.15, dmg); };
+        spawnBoss(a, { kind: 'pharaoh', label: loc('ex3_pharaoh'), ai: 'ranged', range: 50, rate: 0.7, speed: 9, hp: hp * 20, power: dmg * 4, special: ['volley','summon','slam'], color: '#3a2a12', r: 8, summonGap: 20 });
+        a.cfg.onSummon = function(ar){ spawnFoes(ar, ['mummy','scarab'], 2, hp * 0.15, dmg); };
         arenaBanner(a, loc('ex3_pharaoh_banner'), 3);
     }
     else {
@@ -605,8 +618,18 @@ function pyramidStep(a, dt){
         }
         else if (n.kind === 'center'){
             p.pharaoh = true;
+            // the Pharaoh's treasure, right away: Eclipse Stones, Relics, a full treasury and a blessing for your golems
+            let lvl = p.level || 1;
+            let stones = 150 * lvl, relics = 2 + lvl;
+            st.stones += stones;
+            ex3().relics += relics;
+            st.blessed = Math.max(st.blessed || 0, lvl);
+            if (global.resource.Money){ global.resource.Money.amount = Math.max(global.resource.Money.amount, global.resource.Money.max); }
+            let a2 = arenaGet('eclipse');
+            if (a2){ a2.units.forEach(function(u){ if (u.side === 'ally'){ u.power = golemStats().power; } }); }
+            eclLog(loc('ex3_pharaoh_treasure',[stones, relics, lvl * 50]));
             eclLog(loc('ex3_pharaoh_dead'));
-            messageQueue(st.log,'special',false,['progress']);
+            messageQueue(loc('ex3_pharaoh_treasure',[stones, relics, lvl * 50]),'special',false,['progress']);
         }
         else {
             eclLog(n.kids.length ? loc('ex3_pyr_cleared') : loc('ex3_pyr_dead',[0]));
@@ -870,8 +893,17 @@ function drawPyramid(el){
     el.append(`<div id="${id}" style="margin-top:.8rem">
         <h3 class="has-text-warning">${loc('ex3_pyramid')}</h3>
         <div class="has-text-advanced">${loc('ex3_pyramid_desc')}</div>
+        <div class="has-text-warning" style="margin-top:.2rem">{{ goal() }}</div>
         <div style="display:flex;gap:.8rem;flex-wrap:wrap;align-items:flex-start;margin-top:.4rem">
-            <div v-html="map()" style="flex:0 0 auto"></div>
+            <div style="flex:0 0 auto"><div v-html="map()"></div>
+                <div style="font-size:.8rem;display:flex;flex-wrap:wrap;gap:.2rem .7rem;max-width:300px;margin-top:.2rem">
+                    <span><span style="color:#ffd66b">&#9679;</span> ${loc('ex3_pyr_key_you')}</span>
+                    <span><span style="color:#c9a86a">&#9679;</span> ${loc('ex3_pyr_key_cleared')}</span>
+                    <span><span style="color:#5a5a5a">&#10006;</span> ${loc('ex3_pyr_key_dead')}</span>
+                    <span><span style="color:#ffe7a3">?</span> ${loc('ex3_pyr_key_unknown')}</span>
+                    <span><span style="color:#ffd66b">&#9813;</span> ${loc('ex3_pyr_key_tomb')}</span>
+                </div>
+            </div>
             <div style="flex:1;min-width:14rem">
                 <div class="has-text-warning">{{ where() }}</div>
                 <div v-if="!fighting()" style="display:flex;flex-direction:column;gap:.3rem;margin-top:.3rem">
@@ -880,6 +912,7 @@ function drawPyramid(el){
                     <div style="display:flex;flex-wrap:wrap;gap:.25rem">
                         <button v-for="c in back()" :key="'b'+c.id" class="button is-small is-outlined" @click="go(c.id)">{{ c.label }}</button>
                     </div>
+                    <button v-if="pharaoh()" class="button is-warning" style="margin-top:.4rem" @click="deeper()">{{ deeperLabel() }}</button>
                     <button v-if="pharaoh()" class="button is-danger" style="margin-top:.4rem" @click="curse()">${loc('ex3_pharaoh_reset')}</button>
                     <div v-if="pharaoh()" class="has-text-advanced" v-html="proj()"></div>
                 </div>
@@ -901,33 +934,49 @@ function drawPyramid(el){
         data: { t: tick },
         methods: {
             fighting(){ this.t.n; return !!arenaGet('pyramid'); },
-            where(){ this.t.n; let n = p.nodes[p.at]; return loc('ex3_pyr_here',[roomName(n)]); },
+            where(){ this.t.n; let n = pyramidState().nodes[pyramidState().at]; return loc('ex3_pyr_here',[roomName(n)]); },
             exits(){
                 this.t.n;
-                let n = p.nodes[p.at];
-                return n.kids.map(function(k, i){ let c = p.nodes[k]; return { id: k, label: loc('ex3_pyr_path',[i + 1, c.cleared ? roomName(c) : loc('ex3_pyr_unexplored')]) }; });
+                let q = pyramidState(), n = q.nodes[q.at];
+                return n.kids.map(function(k, i){
+                    let c = q.nodes[k];
+                    let txt = c.cleared ? roomName(c) : loc('ex3_pyr_unexplored_d',[c.depth]);
+                    if (deadBranch(q, k)){ txt += ` ${loc('ex3_pyr_not_this_way')}`; }
+                    return { id: k, label: loc('ex3_pyr_path',[i + 1, txt]) };
+                });
             },
+            goal(){ this.t.n; let q = pyramidState(); return q.pharaoh ? loc('ex3_pyr_goal_done',[q.level || 1]) : loc('ex3_pyr_goal',[q.depth, q.nodes[q.at].depth, q.level || 1]); },
+            deeper(){ pyramidDeeper(); this.t.n++; },
+            deeperLabel(){ this.t.n; return loc('ex3_pyr_deeper',[(pyramidState().level || 1) + 1]); },
             back(){
                 this.t.n;
+                let p = pyramidState();
                 let n = p.nodes[p.at];
                 return p.nodes.filter(c => c.cleared && c.id !== p.at && c.kids.length > 1 || (c.id === n.parent && c.cleared)).filter(c => c.id !== p.at)
                     .map(c => ({ id: c.id, label: roomName(c) }));
             },
             go(k){ pyramidMove(k); this.t.n++; },
             retreat(){ pyramidRetreat(); this.t.n++; },
-            pharaoh(){ this.t.n; return p.pharaoh ? true : false; },
+            pharaoh(){ this.t.n; return pyramidState().pharaoh ? true : false; },
             proj(){ return exHooks.projection ? exHooks.projection('pharaoh') : ''; },
-            curse(){ if (p.pharaoh){ towerHooks.pharaohReset(); } },
-            map(){ this.t.n; return mazeSvg(p); }
+            curse(){ if (pyramidState().pharaoh){ towerHooks.pharaohReset(); } },
+            map(){ this.t.n; return mazeSvg(pyramidState()); }
         }
     });
     arenaMount('pyramid', $(`#${id} .ex-arena-wrap`)[0], { theme: 'pyramid', idle: loc('ex3_pyr_idle') });
     every(id, tick);
 }
 
-// The maze as you've explored it (unexplored rooms show as "?")
+// a way that you have followed to its dead end (all cleared, no way on)
+function deadBranch(p, id){
+    let n = p.nodes[id];
+    if (!n.cleared){ return false; }
+    if (n.kind === 'dead'){ return true; }
+    return n.kids.length > 0 && n.kids.every(k => deadBranch(p, k));
+}
+// The maze as you've explored it (unexplored rooms show as "?", the ways out of your room are numbered)
 function mazeSvg(p){
-    let w = 260, h = 200;
+    let w = 300, h = 230;
     let byDepth = {};
     p.nodes.forEach(function(n){
         let seen = n.cleared || (p.nodes[n.parent] && p.nodes[n.parent].cleared) || n.id === p.at;
@@ -943,14 +992,25 @@ function mazeSvg(p){
     let lines = '', dots = '';
     p.nodes.forEach(function(n){
         if (!pos[n.id]){ return; }
-        if (n.parent >= 0 && pos[n.parent]){ lines += `<line x1="${pos[n.parent][0]}" y1="${pos[n.parent][1]}" x2="${pos[n.id][0]}" y2="${pos[n.id][1]}" stroke="#8a6d3b" stroke-width="3"/>`; }
-        let col = n.id === p.at ? '#ffd66b' : (n.cleared ? (n.kind === 'dead' ? '#7a5a3a' : '#c9a86a') : '#3a2c14');
-        dots += `<circle cx="${pos[n.id][0]}" cy="${pos[n.id][1]}" r="${n.kind === 'center' ? 9 : 6}" fill="${col}" stroke="#ffe7a3" stroke-width="1"/>`;
-        if (!n.cleared && n.id !== p.at){ dots += `<text x="${pos[n.id][0]}" y="${pos[n.id][1] + 3}" font-size="8" text-anchor="middle" fill="#ffe7a3">?</text>`; }
-        if (n.kind === 'dead' && n.cleared){ dots += `<text x="${pos[n.id][0]}" y="${pos[n.id][1] + 3}" font-size="7" text-anchor="middle" fill="#000">x</text>`; }
+        let [x, y] = pos[n.id];
+        if (n.parent >= 0 && pos[n.parent]){
+            let dead = deadBranch(p, n.id);
+            lines += `<line x1="${pos[n.parent][0]}" y1="${pos[n.parent][1]}" x2="${x}" y2="${y}" stroke="${dead ? '#5a4a30' : (n.cleared ? '#e0c080' : '#8a6d3b')}" stroke-width="${n.cleared ? 3 : 2}" ${n.cleared ? '' : 'stroke-dasharray="3 3"'}/>`;
+        }
+        let dead = n.cleared && deadBranch(p, n.id);
+        let col = n.id === p.at ? '#ffd66b' : (dead ? '#5a5a5a' : (n.cleared ? '#c9a86a' : '#3a2c14'));
+        if (n.id === p.at){ dots += `<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="#ffd66b" stroke-width="2" opacity=".7"/>`; }
+        dots += `<circle cx="${x}" cy="${y}" r="${n.kind === 'center' ? 10 : 7}" fill="${col}" stroke="#ffe7a3" stroke-width="1"/>`;
+        let mark = n.kind === 'entrance' ? 'E' : (n.kind === 'center' ? '&#9813;' : (dead ? '&#10006;' : (!n.cleared ? '?' : '')));
+        if (mark){ dots += `<text x="${x}" y="${y + 3.5}" font-size="9" text-anchor="middle" fill="${n.kind === 'center' ? '#3a2c14' : '#ffe7a3'}">${mark}</text>`; }
+        // number the ways out of your room, the same as the buttons
+        let here = p.nodes[p.at];
+        let way = here.kids.indexOf(n.id);
+        if (way >= 0){ dots += `<text x="${x + 10}" y="${y - 7}" font-size="10" font-weight="bold" fill="#7cf2ff">${way + 1}</text>`; }
     });
     return `<svg class="ex-art" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${loc('ex3_pyramid')}" style="background:linear-gradient(#3a2c14,#1f1608);border-radius:6px">
-        <path d="M${w / 2} 6 L${w - 6} ${h - 4} L6 ${h - 4}z" fill="none" stroke="rgba(255,231,163,.25)" stroke-width="2"/>${lines}${dots}</svg>`;
+        <path d="M${w / 2} 6 L${w - 6} ${h - 4} L6 ${h - 4}z" fill="none" stroke="rgba(255,231,163,.25)" stroke-width="2"/>
+        <text x="${w / 2}" y="20" font-size="9" text-anchor="middle" fill="rgba(255,214,107,.75)">&#9813; ${loc('ex3_pyr_key_tomb')}</text>${lines}${dots}</svg>`;
 }
 
 function eclipseBanner(){
