@@ -7,6 +7,7 @@
 <link rel="icon" href="evolved.ico" type="images/x-icon">
 <script src="lib/lz-string.min.js"></script>
 <script src="save-editor-data.js"></script>
+<script src="save-editor-fork.js"></script>
 <style>
 :root { --bg:#1f2124; --panel:#2a2d31; --line:#3b3f45; --text:#e3e3e3; --muted:#9aa0a6; --accent:#f5c242; --ok:#6fcf73; --bad:#ff6b6b; --input:#17191b; }
 * { box-sizing: border-box; }
@@ -134,6 +135,12 @@ a { color: var(--accent); }
     </section>
 
     <section>
+      <h2>Fan fork upgrades</h2>
+      <p class="note">Every upgrade this fork adds, with its level. Levels above a cap are lowered to the cap. "This run only" upgrades reset with your civilization.</p>
+      <div id="forkUps"></div>
+    </section>
+
+    <section>
       <details>
         <summary>Advanced: edit the full save as JSON</summary>
         <p class="note warn">Anything can be changed here. A typo can break the save, so keep your original code.</p>
@@ -251,6 +258,7 @@ a { color: var(--accent); }
     drawGenes();
     drawRace();
     drawExtras();
+    drawForkUps();
     syncJson();
     const lock = locked();
     $('trialLock').classList.toggle('hidden', !lock);
@@ -380,6 +388,56 @@ a { color: var(--accent); }
       field(box, 'Candy Canes', ev.canes, v => { ev.canes = Math.max(0, Math.floor(v)); });
     }
     if (!box.children.length) box.innerHTML = '<p class="note">Nothing here yet.</p>';
+  }
+
+  // ---- Every upgrade the fork adds (list generated from the game source in save-editor-fork.js)
+  function pathObj(path, make){
+    let o = save;
+    for (const k of path){
+      if (!o[k] || typeof o[k] !== 'object'){ if (!make) return null; o[k] = {}; }
+      o = o[k];
+    }
+    return o;
+  }
+  function drawForkUps(){
+    const box = $('forkUps'); box.innerHTML = '';
+    const groups = window.EVOLVE_FORK_UPGRADES || [];
+    // a few progress numbers that go with the upgrades
+    const prog = document.createElement('div'); prog.className = 'grid'; box.appendChild(prog);
+    const x = pathObj(['stats','ex3'], false);
+    if (x){
+      field(prog, 'Tower of Hell: best difficulty beaten (0-15)', x.toh_best || 0, v => { x.toh_best = Math.max(0, Math.min(15, Math.floor(v))); });
+      field(prog, 'Eclipse Temple: best floor', x.eclipse_best || 0, v => { x.eclipse_best = Math.max(0, Math.floor(v)); });
+      field(prog, 'Abyss: best floor', x.abyss_best || 0, v => { x.abyss_best = Math.max(0, Math.floor(v)); });
+    }
+    const ec = pathObj(['portal','ex_eclipse'], false);
+    if (ec){
+      field(prog, 'Golems (this run)', ec.golems || 0, v => { ec.golems = Math.max(0, Math.floor(v)); });
+      field(prog, 'Eclipse Stones (this run)', ec.stones || 0, v => { ec.stones = Math.max(0, Math.floor(v)); });
+      field(prog, 'Eclipse Temple floor (this run)', ec.floor || 0, v => { ec.floor = Math.max(0, Math.floor(v)); });
+    }
+    const ev = pathObj(['stats','ex_event'], false);
+    if (ev){ field(prog, 'Christmas Ornaments (max 3)', ev.ornaments || 0, v => { ev.ornaments = Math.max(0, Math.min(3, Math.floor(v))); }); }
+    groups.forEach(g => {
+      const h = document.createElement('h3'); h.textContent = g.title; h.style.margin = '12px 0 2px'; box.appendChild(h);
+      const n = document.createElement('p'); n.className = 'note'; n.textContent = g.note; n.style.margin = '0 0 4px'; box.appendChild(n);
+      // this run's upgrades only exist once that part of the game is unlocked in the save
+      const runOnly = g.path[0] !== 'stats';
+      if (runOnly && g.path.length > 1 && !pathObj(g.path.slice(0, -1), false)){
+        const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Not unlocked in this save yet.'; box.appendChild(p);
+        return;
+      }
+      const grid = document.createElement('div'); grid.className = 'grid'; box.appendChild(grid);
+      g.items.forEach(it => {
+        const cur = (pathObj(g.path, false) || {})[it.k] || 0;
+        field(grid, it.name + (it.max ? ' (max ' + it.max + ')' : ''), cur, v => {
+          let lv = Math.max(0, Math.floor(v));
+          if (it.max) lv = Math.min(it.max, lv);
+          const o = pathObj(g.path, true);
+          if (lv === 0 && g.path[0] === 'tech') delete o[it.k]; else o[it.k] = lv;
+        });
+      });
+    });
   }
 
   // ---- Save cleaner: strip everything the fork added, so the save loads in the original game

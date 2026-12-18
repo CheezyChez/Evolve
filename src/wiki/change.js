@@ -3,6 +3,13 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.4`,
+        date: `12/17/2026`,
+        changes: [
+            `Save Editor: new Fan fork upgrades section with every upgrade the fork adds: Permanent Upgrades, Harmony Upgrades, Tower Armory, Void Powers, Pharaoh's Altar, Eclipse Temple upgrades, Christmas permanent prizes and the new ARPA projects, plus Tower/Eclipse/Abyss best floors, golems, Eclipse Stones and Ornaments. Levels are kept within each upgrade's cap.`
+        ]
+    },
+    {
         version: `3.0.3`,
         date: `12/17/2026`,
         changes: [
