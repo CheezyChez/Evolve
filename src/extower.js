@@ -621,6 +621,19 @@ function startPyramidFight(p, n){
         spawnFoes(a, ['mummy','scarab','wraith','scarab'], Math.min(10, 3 + n.depth), hp, dmg);
     }
 }
+// a resource cache from a Pyramid room: some of your storage of Money and a few late resources (minutes of storage)
+function roomCache(mins){
+    let got = [];
+    ['Money','Adamantite','Infernite','Orichalcum','Bolognium'].forEach(function(r){
+        let res = global.resource[r];
+        if (!res || !res.display || !(res.max > 0)){ return; }
+        let add = Math.round(res.max * Math.min(0.5, 0.01 * mins));
+        if (add <= 0){ return; }
+        res.amount = Math.min(res.max, res.amount + add);
+        got.push(`${fmt(add)} ${res.name}`);
+    });
+    return got.length ? got.join(', ') : loc('ex3_pyr_nothing');
+}
 function pyramidStep(a, dt){
     let p = pyramidState();
     if (!p){ return; }
@@ -630,10 +643,15 @@ function pyramidStep(a, dt){
         a.state = 'won';
         n.cleared = true;
         let st = eclipseState();
+        let lvl = p.level || 1;
         if (n.kind === 'dead'){
-            let gain = 5 + n.depth * 2;
+            // dead ends hold the bigger treasure: Eclipse Stones, a resource cache and sometimes a Relic
+            let gain = (10 + n.depth * 3) * lvl;
             st.stones += gain;
-            eclLog(loc('ex3_pyr_dead',[gain]));
+            let cache = roomCache(n.depth * 2 * lvl);
+            let relic = Math.random() < 0.3 ? 1 : 0;
+            if (relic){ ex3().relics += relic; }
+            eclLog(loc(relic ? 'ex3_pyr_dead_relic' : 'ex3_pyr_dead_cache',[gain, cache]));
         }
         else if (n.kind === 'center'){
             p.pharaoh = true;
@@ -652,7 +670,11 @@ function pyramidStep(a, dt){
             messageQueue(loc('ex3_pharaoh_treasure',[stones, relics, lvl * 50]),'special',false,['progress']);
         }
         else {
-            eclLog(n.kids.length ? loc('ex3_pyr_cleared') : loc('ex3_pyr_dead',[0]));
+            // every other room: a few Eclipse Stones and a small resource cache
+            let gain = (3 + n.depth) * lvl;
+            st.stones += gain;
+            let cache = roomCache(n.depth * lvl);
+            eclLog(loc('ex3_pyr_room_loot',[gain, cache]));
         }
         setTimeout(function(){ arenaRemove('pyramid'); if (towerHooks.renderEclipse){ towerHooks.renderEclipse(); } }, 1500);
     }

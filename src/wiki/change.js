@@ -3,6 +3,13 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.11`,
+        date: `12/17/2026`,
+        changes: [
+            `Every Pyramid room now gives a reward when you clear it: Eclipse Stones and a resource cache (Money and late resources, more the deeper you go). Dead ends hold bigger treasure and a 30% chance of a Pharaoh Relic. Deeper Pyramid levels give more.`
+        ]
+    },
+    {
         version: `3.0.10`,
         date: `12/17/2026`,
         changes: [
