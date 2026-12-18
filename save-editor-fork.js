@@ -297,7 +297,7 @@ window.EVOLVE_FORK_UPGRADES = [
   ]
  },
  {
-  "title": "Christmas permanent prizes",
+  "title": "Event permanent prizes",
   "note": "Permanent (stats.ex_event.keep)",
   "path": [
    "stats",
@@ -333,6 +333,51 @@ window.EVOLVE_FORK_UPGRADES = [
    {
     "k": "frost_crown",
     "name": "Frost Crown",
+    "max": 3
+   },
+   {
+    "k": "sp_seed",
+    "name": "Golden Seed",
+    "max": 3
+   },
+   {
+    "k": "sp_nest",
+    "name": "Robin's Nest",
+    "max": 3
+   },
+   {
+    "k": "sp_rainbow",
+    "name": "Rainbow",
+    "max": 3
+   },
+   {
+    "k": "su_shell",
+    "name": "Pearl Shell",
+    "max": 3
+   },
+   {
+    "k": "su_compass",
+    "name": "Explorer's Compass",
+    "max": 3
+   },
+   {
+    "k": "su_trophy",
+    "name": "Champion's Trophy",
+    "max": 3
+   },
+   {
+    "k": "hw_lantern",
+    "name": "Jack-o'-Lantern",
+    "max": 3
+   },
+   {
+    "k": "hw_broom",
+    "name": "Witch's Broom",
+    "max": 3
+   },
+   {
+    "k": "hw_skull",
+    "name": "Lucky Skull",
     "max": 3
    }
   ]

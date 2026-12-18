@@ -27,7 +27,7 @@ const ecl = between(tower, 'export const eclipseUps = {', '\n};');
 groups.push({ title: (S.ex3_eclipse_name || 'Eclipse Temple') + ' upgrades', note: 'This run only (portal.ex_eclipse.up)', path: ['portal','ex_eclipse','up'],
     items: items(ecl).map(it => ({ k: it.k, name: S['ex3_' + it.k] || it.k, max: it.max })) });
 const xm = between(ev, 'export const xmasPrizes = {', '\n};');
-groups.push({ title: 'Christmas permanent prizes', note: 'Permanent (stats.ex_event.keep)', path: ['stats','ex_event','keep'],
+groups.push({ title: 'Event permanent prizes', note: 'Permanent (stats.ex_event.keep)', path: ['stats','ex_event','keep'],
     items: items(xm).filter(it => /perm:\s*true/.test(it.body)).map(it => ({ k: it.k, name: S['ex_xmas_' + it.k] || it.k, max: it.max })) });
 const ap = [...arpa.matchAll(/^\s{4}(ex_[a-z_]+):\s*\{/gm)].map(m => m[1]);
 groups.push({ title: 'ARPA projects (fork)', note: 'This run only (tech)', path: ['tech'],

@@ -3,6 +3,13 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.20`,
+        date: `12/17/2026`,
+        changes: [
+            `Season events beyond Christmas: Spring Bloom (April), Summer Festival (July) and Halloween (October). Each has its own currency (Blossoms, Sunstones, Candy Corn), its own worldwide boss (the Thorn Wyrm, the Sun Leviathan, the Pumpkin King) with a shared online health bar, its own fort game (Egg Hunt, Sandcastle Siege, Pumpkin Patch Raid), a daily gift, and its own limited perks and permanent prizes. Daily quests work in every season. Permanent prizes from every season stay forever.`
+        ]
+    },
+    {
         version: `3.0.19`,
         date: `12/17/2026`,
         changes: [
