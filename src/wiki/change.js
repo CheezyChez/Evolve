@@ -3,6 +3,14 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.10`,
+        date: `12/17/2026`,
+        changes: [
+            `Every monster now looks like its name: imps with wings and pitchforks, hellhounds and stalkers on four legs, club-carrying ogre brutes, hooded wraiths with scythes, smoky shades, bandaged mummies and six-legged scarabs. Bosses match their names too: the Tower Lords (Vilefang the Hound King is a giant hound, Xal'Thuun the Many-Eyed is a floating eye, Infernus Rex a dragon, Bonegrinder a skeleton...), the Void Horror's tentacles, the stone Temple Guardian, the Pharaoh's headdress, the Frost Tyrant's ice crown, and every Spire guardian (dragons, golems, oozes, serpents, liches, elementals, krakens and more, and groups like the Zombie Horde or Spider Cluster).`,
+            `If you beat the Pharaoh before 3.0.9 and got nothing, its treasure (Eclipse Stones, Pharaoh Relics, a full treasury and the Pharaoh's Blessing) is paid once when you load the game.`
+        ]
+    },
+    {
         version: `3.0.9`,
         date: `12/17/2026`,
         changes: [

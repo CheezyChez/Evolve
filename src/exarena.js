@@ -67,7 +67,7 @@ function addSide(a, side, o){
             boss: !!o.boss, ai: o.ai || (side === 'ally' ? 'kite' : 'melee'), color: o.color || null,
             strafe: Math.random() < 0.5 ? 1 : -1, strafeT: rnd(1, 3), alive: true, wounded: false, hitT: 0,
             special: o.special || null, specialCd: rnd(3, 6), dash: 0, label: o.label || '', armor: o.armor || 0,
-            snow: !!o.snow, immortal: !!o.immortal, summonGap: o.summonGap || 0, weapons: o.weapons || null, shotN: 0, stunAfter: o.stunAfter || 0, hits: 0, stun: 0, atkT: 0
+            snow: !!o.snow, look: o.look || null, immortal: !!o.immortal, summonGap: o.summonGap || 0, weapons: o.weapons || null, shotN: 0, stunAfter: o.stunAfter || 0, hits: 0, stun: 0, atkT: 0
         };
         a.units.push(u);
         made.push(u);
@@ -1002,66 +1002,258 @@ function drawEnemy(ctx, u, x, y, t, theme){
         ctx.restore();
         return;
     }
-    switch (u.kind){
-        case 'hound': case 'stalker':
-            // fast four-legged beast
-            ctx.fillStyle = flash ? '#fff' : body;
-            ctx.beginPath(); ctx.ellipse(0, 0, r * 1.4, r * 0.7, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(r * 1.3, 0, r * 0.6, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = dark; ctx.lineWidth = r * 0.25;
-            [-0.7, 0.7].forEach(function(s){ ctx.beginPath(); ctx.moveTo(-r * 0.6, s * r * 0.5); ctx.lineTo(-r * 1.1, s * r * 1.1); ctx.moveTo(r * 0.6, s * r * 0.5); ctx.lineTo(r * 1.0, s * r * 1.1); ctx.stroke(); });
-            ctx.fillStyle = eye; ctx.beginPath(); ctx.arc(r * 1.55, -r * 0.25, r * 0.15, 0, Math.PI * 2); ctx.arc(r * 1.55, r * 0.25, r * 0.15, 0, Math.PI * 2); ctx.fill();
+    let look = u.look || u.kind;
+    let fill = flash ? '#fff' : body;
+    let circ = function(x, y, rr, c){ ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill(); };
+    let eyes = function(x, sp, rr, c){ circ(x, -sp, rr, c || eye); circ(x, sp, rr, c || eye); };
+    let horns = function(c){
+        ctx.fillStyle = c || '#e8e2d0';
+        ctx.beginPath(); ctx.moveTo(r * 0.3, -r * 0.6); ctx.lineTo(r * 1.4, -r * 1.2); ctx.lineTo(r * 0.6, -r * 0.2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(r * 0.3, r * 0.6); ctx.lineTo(r * 1.4, r * 1.2); ctx.lineTo(r * 0.6, r * 0.2); ctx.fill();
+    };
+    let wings = function(c, span){
+        span = span || 1;
+        ctx.fillStyle = flash ? '#fff' : c;
+        [-1, 1].forEach(function(sd){
+            let flap = Math.sin(t * 6 + u.id) * 0.25;
+            ctx.beginPath(); ctx.moveTo(-r * 0.1, sd * r * 0.4);
+            ctx.lineTo(-r * 0.9, sd * r * (1.9 + flap) * span); ctx.lineTo(-r * 0.4, sd * r * 1.1 * span);
+            ctx.lineTo(-r * 1.4, sd * r * (1.5 + flap) * span); ctx.lineTo(-r * 0.6, sd * r * 0.5); ctx.closePath(); ctx.fill();
+        });
+    };
+    let legs = function(n, len, c, wid){
+        ctx.strokeStyle = c || dark; ctx.lineWidth = wid || r * 0.18;
+        let wig = Math.sin(t * 12 + u.id) * 0.25;
+        for (let k = 0; k < n; k++){
+            let off = (k - (n - 1) / 2) / Math.max(1, n - 1) * r * 1.2;
+            [-1, 1].forEach(function(sd){
+                ctx.beginPath(); ctx.moveTo(off, sd * r * 0.5);
+                ctx.lineTo(off + (k % 2 ? wig : -wig) * r, sd * r * (0.5 + len)); ctx.stroke();
+            });
+        }
+    };
+    switch (look){
+        case 'imp': {
+            // small red devil: bat wings, horns, tail and a pitchfork
+            wings(dark, 0.7);
+            ctx.strokeStyle = dark; ctx.lineWidth = r * 0.15;
+            ctx.beginPath(); ctx.moveTo(-r * 0.7, 0); ctx.quadraticCurveTo(-r * 1.6, r * 0.5, -r * 1.8, -r * 0.1); ctx.stroke();
+            circ(0, 0, r * 0.75, fill);
+            horns();
+            ctx.strokeStyle = '#555'; ctx.lineWidth = r * 0.12;
+            ctx.beginPath(); ctx.moveTo(0, r * 0.8); ctx.lineTo(r * 1.8, r * 0.8); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(r * 1.8, r * 0.5); ctx.lineTo(r * 1.8, r * 1.1); ctx.moveTo(r * 1.8, r * 0.8); ctx.lineTo(r * 2.1, r * 0.8); ctx.stroke();
+            eyes(r * 0.4, r * 0.25, r * 0.13);
             break;
-        case 'wraith': case 'shade': case 'mummy':
-            ctx.fillStyle = flash ? '#fff' : (u.kind === 'mummy' ? '#d8cfb4' : body);
-            ctx.globalAlpha = u.kind === 'mummy' ? 1 : 0.85;
-            ctx.beginPath(); ctx.moveTo(r * 1.2, 0);
-            for (let k = 0; k <= 6; k++){ let ang = Math.PI * 0.5 + k / 6 * Math.PI; ctx.lineTo(Math.cos(ang) * r * (k % 2 ? 1.3 : 0.9), Math.sin(ang) * r); }
-            ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
-            if (u.kind === 'mummy'){ ctx.strokeStyle = '#a89a78'; ctx.lineWidth = 0.25; for (let k = -2; k <= 2; k++){ ctx.beginPath(); ctx.moveTo(-r, k * r * 0.3); ctx.lineTo(r, k * r * 0.3 + 0.3); ctx.stroke(); } }
-            ctx.fillStyle = eye; ctx.beginPath(); ctx.arc(r * 0.5, -r * 0.3, r * 0.18, 0, Math.PI * 2); ctx.arc(r * 0.5, r * 0.3, r * 0.18, 0, Math.PI * 2); ctx.fill();
+        }
+        case 'hound': case 'stalker': {
+            // hellhound / stalker: four legs, long body, snout, pointed ears and a tail
+            let lean = look === 'stalker' ? 1.6 : 1.4;
+            legs(2, 0.7, dark, r * 0.22);
+            ctx.strokeStyle = fill; ctx.lineWidth = r * 0.25;
+            ctx.beginPath(); ctx.moveTo(-r * lean, 0); ctx.quadraticCurveTo(-r * (lean + 0.8), Math.sin(t * 8 + u.id) * r * 0.6, -r * (lean + 1.1), 0); ctx.stroke();
+            ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(0, 0, r * lean, r * (look === 'stalker' ? 0.45 : 0.6), 0, 0, Math.PI * 2); ctx.fill();
+            circ(r * (lean + 0.1), 0, r * 0.55, fill);
+            ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(r * (lean + 0.6), 0, r * 0.4, r * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(r * lean, -r * 0.35); ctx.lineTo(r * (lean - 0.4), -r * 0.9); ctx.lineTo(r * (lean + 0.2), -r * 0.5); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(r * lean, r * 0.35); ctx.lineTo(r * (lean - 0.4), r * 0.9); ctx.lineTo(r * (lean + 0.2), r * 0.5); ctx.fill();
+            if (look === 'stalker'){ ctx.strokeStyle = dark; ctx.lineWidth = r * 0.1; for (let k = -1; k <= 1; k++){ ctx.beginPath(); ctx.moveTo(k * r * 0.5, -r * 0.4); ctx.lineTo(k * r * 0.5 + r * 0.2, r * 0.4); ctx.stroke(); } }
+            eyes(r * (lean + 0.3), r * 0.22, r * 0.12);
             break;
-        case 'brute': case 'golem_foe': case 'scarab':
-            ctx.fillStyle = flash ? '#fff' : body;
-            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = dark;
-            ctx.beginPath(); ctx.arc(r * 0.2, -r * 1.0, r * 0.45, 0, Math.PI * 2); ctx.arc(r * 0.2, r * 1.0, r * 0.45, 0, Math.PI * 2); ctx.fill();   // fists
-            if (u.kind === 'scarab'){ ctx.strokeStyle = '#2b2410'; ctx.lineWidth = 0.3; ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.stroke(); }
-            ctx.fillStyle = eye; ctx.beginPath(); ctx.arc(r * 0.6, -r * 0.3, r * 0.15, 0, Math.PI * 2); ctx.arc(r * 0.6, r * 0.3, r * 0.15, 0, Math.PI * 2); ctx.fill();
+        }
+        case 'brute': {
+            // ogre: wide shoulders, tusks and a spiked club
+            ctx.fillStyle = '#6b4a2a'; ctx.fillRect(r * 0.4, -r * 1.5, r * 1.8, r * 0.35);
+            circ(r * 2.2, -r * 1.33, r * 0.35, '#555');
+            ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(0, 0, r * 0.85, r * 1.15, 0, 0, Math.PI * 2); ctx.fill();
+            circ(r * 0.3, -r * 1.15, r * 0.45, fill); circ(r * 0.3, r * 1.15, r * 0.45, fill);
+            circ(r * 0.55, 0, r * 0.5, dark);
+            ctx.fillStyle = '#f2ecd8';
+            [-1, 1].forEach(function(sd){ ctx.beginPath(); ctx.moveTo(r * 0.9, sd * r * 0.2); ctx.lineTo(r * 1.3, sd * r * 0.35); ctx.lineTo(r * 0.9, sd * r * 0.35); ctx.fill(); });
+            eyes(r * 0.75, r * 0.2, r * 0.1);
             break;
-        default: {
-            // imp / demon / caster: horned body with wings or spikes
-            ctx.fillStyle = flash ? '#fff' : dark;
-            if (u.boss || u.kind === 'demon' || u.kind === 'snowlord' || u.kind === 'pharaoh'){
-                // wings / cape
-                ctx.beginPath(); ctx.moveTo(-r * 0.2, 0); ctx.quadraticCurveTo(-r * 1.6, -r * 2.0, -r * 0.8, -r * 0.2); ctx.quadraticCurveTo(-r * 1.6, r * 2.0, -r * 0.2, 0); ctx.fill();
+        }
+        case 'wraith': case 'shade': {
+            // wraith: hooded, tattered cloak and a scythe / shade: a smoky shadow with eyes
+            ctx.globalAlpha = look === 'shade' ? 0.65 : 0.9;
+            ctx.fillStyle = fill;
+            ctx.beginPath(); ctx.moveTo(r * 0.9, 0);
+            for (let k = 0; k <= 8; k++){
+                let ang = Math.PI * 0.45 + k / 8 * Math.PI * 1.1;
+                let rr = r * (k % 2 ? 1.35 : 0.95) * (1 + Math.sin(t * 5 + k + u.id) * 0.08);
+                ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
             }
-            ctx.fillStyle = flash ? '#fff' : body;
-            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-            // spikes around the body
+            ctx.closePath(); ctx.fill();
+            if (look === 'shade'){ for (let k = 0; k < 3; k++){ circ(-r * (1.2 + k * 0.5), Math.sin(t * 3 + k) * r * 0.4, r * (0.4 - k * 0.1), fill); } }
+            ctx.globalAlpha = 1;
+            if (look === 'wraith'){
+                circ(r * 0.35, 0, r * 0.6, dark);
+                ctx.strokeStyle = '#6b5a4a'; ctx.lineWidth = r * 0.12;
+                ctx.beginPath(); ctx.moveTo(-r * 0.5, r * 1); ctx.lineTo(r * 1.6, r * 0.6); ctx.stroke();
+                ctx.strokeStyle = '#d0d4d8'; ctx.lineWidth = r * 0.15;
+                ctx.beginPath(); ctx.arc(r * 1.2, r * 0.2, r * 0.5, -0.4, 1.4); ctx.stroke();
+            }
+            eyes(r * 0.5, r * 0.22, r * 0.14);
+            break;
+        }
+        case 'mummy': {
+            // bandaged body with arms reaching forward
+            ctx.fillStyle = flash ? '#fff' : '#d8cfb4';
+            ctx.fillRect(r * 0.2, -r * 0.85, r * 1.2, r * 0.3); ctx.fillRect(r * 0.2, r * 0.55, r * 1.2, r * 0.3);
+            ctx.beginPath(); ctx.ellipse(0, 0, r * 0.75, r * 0.95, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#a89a78'; ctx.lineWidth = r * 0.08;
+            for (let k = -3; k <= 3; k++){ ctx.beginPath(); ctx.moveTo(-r * 0.7, k * r * 0.25); ctx.lineTo(r * 0.7, k * r * 0.25 + r * 0.12); ctx.stroke(); }
+            circ(r * 0.35, 0, r * 0.45, flash ? '#fff' : '#cfc4a4');
+            eyes(r * 0.55, r * 0.17, r * 0.1, '#7cf2ff');
+            break;
+        }
+        case 'scarab': {
+            // beetle: six legs, split shell, mandibles
+            legs(3, 0.6, '#2b2410');
+            ctx.fillStyle = flash ? '#fff' : (u.color || '#3a6b4a');
+            ctx.beginPath(); ctx.ellipse(-r * 0.1, 0, r * 1.05, r * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#1b1a0a'; ctx.lineWidth = r * 0.1; ctx.beginPath(); ctx.moveTo(-r * 1.1, 0); ctx.lineTo(r * 0.5, 0); ctx.stroke();
+            ctx.fillStyle = 'rgba(255,230,150,.35)'; ctx.beginPath(); ctx.ellipse(-r * 0.3, -r * 0.35, r * 0.4, r * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+            circ(r * 0.85, 0, r * 0.4, '#2b2410');
+            ctx.strokeStyle = '#2b2410'; ctx.lineWidth = r * 0.12;
+            [-1, 1].forEach(function(sd){ ctx.beginPath(); ctx.moveTo(r * 1.1, sd * r * 0.15); ctx.quadraticCurveTo(r * 1.6, sd * r * 0.4, r * 1.5, sd * r * 0.05); ctx.stroke(); });
+            break;
+        }
+        case 'eye': {
+            // floating eye with eye-stalks (Many-Eyed, Eye-Spector)
+            for (let k = 0; k < 7; k++){
+                let ang = Math.PI * 0.6 + k / 6 * Math.PI * 0.8 + Math.sin(t * 3 + k) * 0.1;
+                let ex = Math.cos(ang) * r * 1.6, ey = Math.sin(ang) * r * 1.6;
+                ctx.strokeStyle = fill; ctx.lineWidth = r * 0.12; ctx.beginPath(); ctx.moveTo(Math.cos(ang) * r * 0.8, Math.sin(ang) * r * 0.8); ctx.lineTo(ex, ey); ctx.stroke();
+                circ(ex, ey, r * 0.22, '#f2ecd8'); circ(ex, ey, r * 0.1, '#111');
+            }
+            circ(0, 0, r, fill);
+            circ(r * 0.3, 0, r * 0.6, '#f2ecd8'); circ(r * 0.45, 0, r * 0.32, eye); circ(r * 0.5, 0, r * 0.14, '#111');
+            break;
+        }
+        case 'dragon': {
+            // dragon: big wings, long neck and tail
+            wings(dark, 1.3);
+            ctx.strokeStyle = fill; ctx.lineWidth = r * 0.35;
+            ctx.beginPath(); ctx.moveTo(-r * 0.6, 0); ctx.quadraticCurveTo(-r * 1.8, Math.sin(t * 3) * r, -r * 2.4, 0); ctx.stroke();
+            ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(0, 0, r * 0.9, r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.lineWidth = r * 0.3; ctx.beginPath(); ctx.moveTo(r * 0.6, 0); ctx.lineTo(r * 1.4, 0); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(r * 1.3, -r * 0.35); ctx.lineTo(r * 2.1, 0); ctx.lineTo(r * 1.3, r * 0.35); ctx.closePath(); ctx.fill();
+            horns('#f2ecd8');
+            eyes(r * 1.55, r * 0.15, r * 0.08);
+            if (Math.sin(t * 2 + u.id) > 0.6){ for (let k = 0; k < 4; k++){ circ(r * (2.3 + k * 0.4), Math.sin(t * 20 + k) * r * 0.2, r * (0.15 + k * 0.08), k % 2 ? '#ffb020' : '#ff5020'); } }
+            break;
+        }
+        case 'golem': {
+            // stone (or bone) colossus: blocky rock body, huge fists, glowing cracks
+            ctx.fillStyle = fill;
+            ctx.beginPath(); ctx.moveTo(r * 0.8, -r * 0.9); ctx.lineTo(-r * 0.2, -r * 1.1); ctx.lineTo(-r, -r * 0.4); ctx.lineTo(-r, r * 0.4); ctx.lineTo(-r * 0.2, r * 1.1); ctx.lineTo(r * 0.8, r * 0.9); ctx.lineTo(r, 0); ctx.closePath(); ctx.fill();
+            let pun = Math.sin(t * 3 + u.id) * r * 0.3;
+            ctx.fillStyle = dark; ctx.fillRect(r * 0.4 + pun, -r * 1.6, r * 0.9, r * 0.7); ctx.fillRect(r * 0.4 - pun, r * 0.9, r * 0.9, r * 0.7);
+            ctx.strokeStyle = eye; ctx.lineWidth = r * 0.08;
+            ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 0.5); ctx.lineTo(-r * 0.1, 0); ctx.lineTo(-r * 0.5, r * 0.5); ctx.stroke();
+            ctx.fillStyle = dark; ctx.fillRect(r * 0.5, -r * 0.35, r * 0.6, r * 0.7);
+            eyes(r * 0.95, r * 0.18, r * 0.09);
+            break;
+        }
+        case 'skeleton': {
+            // lich / bone lord: skull, ribs, crown and a staff
+            ctx.strokeStyle = flash ? '#fff' : '#e8e2d0'; ctx.lineWidth = r * 0.14;
+            ctx.beginPath(); ctx.moveTo(-r * 0.9, 0); ctx.lineTo(r * 0.3, 0); ctx.stroke();
+            for (let k = 0; k < 4; k++){ let x = -r * 0.7 + k * r * 0.3; ctx.beginPath(); ctx.moveTo(x, -r * 0.7); ctx.quadraticCurveTo(x + r * 0.2, 0, x, r * 0.7); ctx.stroke(); }
+            ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 1.2); ctx.lineTo(-r * 1.3, 0); ctx.lineTo(-r * 0.6, r * 1.2); ctx.lineTo(-r * 0.2, 0); ctx.fill();
+            circ(r * 0.65, 0, r * 0.5, flash ? '#fff' : '#e8e2d0');
+            ctx.fillStyle = '#ffd66b'; for (let k = -1; k <= 1; k++){ ctx.beginPath(); ctx.moveTo(r * 0.3, k * r * 0.3 - r * 0.1); ctx.lineTo(r * 0.05, k * r * 0.3); ctx.lineTo(r * 0.3, k * r * 0.3 + r * 0.1); ctx.fill(); }
+            eyes(r * 0.8, r * 0.17, r * 0.12, '#111'); eyes(r * 0.82, r * 0.17, r * 0.06);
+            ctx.strokeStyle = '#6b5a4a'; ctx.lineWidth = r * 0.12; ctx.beginPath(); ctx.moveTo(-r * 0.5, r); ctx.lineTo(r * 1.5, r * 0.9); ctx.stroke();
+            circ(r * 1.6, r * 0.9, r * 0.25, eye);
+            break;
+        }
+        case 'ooze': {
+            // blob: wobbling jelly with things floating inside
+            ctx.globalAlpha = 0.85; ctx.fillStyle = flash ? '#fff' : (u.color || '#7cc06a');
+            ctx.beginPath();
+            for (let k = 0; k <= 16; k++){ let ang = k / 16 * Math.PI * 2, rr = r * (1 + Math.sin(ang * 3 + t * 4 + u.id) * 0.12); ctx[k ? 'lineTo' : 'moveTo'](Math.cos(ang) * rr, Math.sin(ang) * rr); }
+            ctx.fill(); ctx.globalAlpha = 1;
+            circ(-r * 0.3, r * 0.2, r * 0.18, 'rgba(255,255,255,.35)'); circ(r * 0.1, -r * 0.4, r * 0.12, 'rgba(255,255,255,.35)');
+            eyes(r * 0.5, r * 0.25, r * 0.15, '#111');
+            break;
+        }
+        case 'serpent': {
+            // giant snake / worm / centipede: a long wavy body of segments
+            for (let k = 7; k >= 0; k--){
+                let x = r * 0.9 - k * r * 0.45, y = Math.sin(t * 5 - k * 0.8 + u.id) * r * 0.5;
+                circ(x, y, r * (0.55 - k * 0.03), flash ? '#fff' : (k % 2 ? body : dark));
+            }
+            circ(r * 1.2, Math.sin(t * 5 + u.id) * r * 0.5, r * 0.6, fill);
+            eyes(r * 1.45, r * 0.25, r * 0.1);
+            break;
+        }
+        case 'beast': {
+            // big horned beast (minotaur, ape, manticore, chimera): heavy body, mane, horns
+            legs(2, 0.6, dark, r * 0.3);
+            ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(-r * 0.1, 0, r * 1.2, r * 0.85, 0, 0, Math.PI * 2); ctx.fill();
+            for (let k = 0; k < 8; k++){ let ang = Math.PI * 0.5 + k / 7 * Math.PI; circ(r * 0.6 + Math.cos(ang) * r * 0.55, Math.sin(ang) * r * 0.55, r * 0.3, dark); }
+            circ(r * 0.95, 0, r * 0.5, fill);
+            horns('#f2ecd8');
+            eyes(r * 1.2, r * 0.2, r * 0.1);
+            break;
+        }
+        case 'tentacle': {
+            // void horror / kraken: a mass with waving tentacles and one big eye
+            ctx.strokeStyle = fill; ctx.lineCap = 'round';
+            for (let k = 0; k < 8; k++){
+                let ang = k / 8 * Math.PI * 2;
+                ctx.lineWidth = r * 0.25;
+                ctx.beginPath(); ctx.moveTo(Math.cos(ang) * r * 0.6, Math.sin(ang) * r * 0.6);
+                ctx.quadraticCurveTo(Math.cos(ang + 0.5 * Math.sin(t * 3 + k)) * r * 1.4, Math.sin(ang + 0.5 * Math.sin(t * 3 + k)) * r * 1.4, Math.cos(ang + 0.3) * r * 2, Math.sin(ang + 0.3) * r * 2);
+                ctx.stroke();
+            }
+            ctx.lineCap = 'butt';
+            circ(0, 0, r, fill);
+            circ(r * 0.2, 0, r * 0.45, eye); circ(r * 0.3, 0, r * 0.18, '#111');
+            break;
+        }
+        case 'elemental': {
+            // living fire / water / spirit: a flickering swirl
+            let c1 = u.color || body;
+            for (let k = 0; k < 6; k++){
+                let ang = t * 3 + k * Math.PI / 3;
+                circ(Math.cos(ang) * r * 0.6, Math.sin(ang) * r * 0.6, r * (0.55 + Math.sin(t * 7 + k) * 0.1), flash ? '#fff' : c1);
+            }
+            circ(0, 0, r * 0.7, eye);
+            eyes(r * 0.3, r * 0.2, r * 0.1, '#111');
+            break;
+        }
+        case 'pharaoh': case 'snowlord': default: {
+            // demons and lords: wings or cape, spiky body, horns; the Pharaoh has a striped headdress, the Frost Tyrant an ice crown
+            if (u.boss || look === 'demon' || look === 'snowlord' || look === 'pharaoh'){ wings(dark, look === 'pharaoh' ? 0.8 : 1); }
+            circ(0, 0, r, fill);
             ctx.fillStyle = dark;
             let spikes = u.boss ? 10 : 6;
             for (let k = 0; k < spikes; k++){
                 let ang = k / spikes * Math.PI * 2;
                 ctx.beginPath(); ctx.moveTo(Math.cos(ang - 0.18) * r, Math.sin(ang - 0.18) * r); ctx.lineTo(Math.cos(ang) * r * 1.35, Math.sin(ang) * r * 1.35); ctx.lineTo(Math.cos(ang + 0.18) * r, Math.sin(ang + 0.18) * r); ctx.fill();
             }
-            // horns
-            ctx.fillStyle = u.kind === 'pharaoh' ? '#ffd66b' : (u.kind === 'snowlord' ? '#bfe9ff' : '#e8e2d0');
-            ctx.beginPath(); ctx.moveTo(r * 0.3, -r * 0.6); ctx.lineTo(r * 1.4, -r * 1.2); ctx.lineTo(r * 0.6, -r * 0.2); ctx.fill();
-            ctx.beginPath(); ctx.moveTo(r * 0.3, r * 0.6); ctx.lineTo(r * 1.4, r * 1.2); ctx.lineTo(r * 0.6, r * 0.2); ctx.fill();
-            // glowing eyes and mouth
-            ctx.fillStyle = eye;
-            ctx.beginPath(); ctx.arc(r * 0.55, -r * 0.3, r * 0.17, 0, Math.PI * 2); ctx.arc(r * 0.55, r * 0.3, r * 0.17, 0, Math.PI * 2); ctx.fill();
+            if (look === 'pharaoh'){
+                ctx.fillStyle = '#1f5fbf'; ctx.beginPath(); ctx.moveTo(r * 0.7, -r * 0.6); ctx.lineTo(-r * 0.9, -r * 1.1); ctx.lineTo(-r * 0.9, r * 1.1); ctx.lineTo(r * 0.7, r * 0.6); ctx.fill();
+                ctx.strokeStyle = '#ffd66b'; ctx.lineWidth = r * 0.12;
+                for (let k = -2; k <= 2; k++){ ctx.beginPath(); ctx.moveTo(r * 0.6, k * r * 0.22); ctx.lineTo(-r * 0.85, k * r * 0.42); ctx.stroke(); }
+                circ(r * 0.55, 0, r * 0.45, flash ? '#fff' : '#d8cfb4');
+                ctx.fillStyle = '#ffd66b'; ctx.beginPath(); ctx.moveTo(r * 0.95, 0); ctx.lineTo(r * 1.3, -r * 0.15); ctx.lineTo(r * 1.3, r * 0.15); ctx.fill();
+            }
+            else if (look === 'snowlord'){
+                ctx.fillStyle = '#bfe9ff';
+                for (let k = 0; k < 5; k++){ let ang = Math.PI * 0.7 + k / 4 * Math.PI * 0.6; ctx.beginPath(); ctx.moveTo(Math.cos(ang - 0.15) * r * 0.5, Math.sin(ang - 0.15) * r * 0.5); ctx.lineTo(Math.cos(ang) * r * 1.2, Math.sin(ang) * r * 1.2); ctx.lineTo(Math.cos(ang + 0.15) * r * 0.5, Math.sin(ang + 0.15) * r * 0.5); ctx.fill(); }
+                ctx.fillStyle = '#e8f6ff'; ctx.beginPath(); ctx.ellipse(r * 0.7, 0, r * 0.25, r * 0.55, 0, 0, Math.PI * 2); ctx.fill();   // beard
+            }
+            else { horns(); }
+            eyes(r * 0.55, r * 0.3, r * 0.17);
             ctx.strokeStyle = eye; ctx.lineWidth = r * 0.08;
             ctx.beginPath(); ctx.moveTo(r * 0.8, -r * 0.25); ctx.lineTo(r * 0.9, 0); ctx.lineTo(r * 0.8, r * 0.25); ctx.stroke();
-            if (u.kind === 'pharaoh'){
-                ctx.fillStyle = '#1f5fbf'; ctx.fillRect(-r * 0.7, -r * 0.9, r * 0.5, r * 1.8);
-                ctx.fillStyle = '#ffd66b'; ctx.fillRect(-r * 0.45, -r * 0.9, r * 0.2, r * 1.8);
-            }
             if (u.ai === 'ranged'){
-                // staff / cannon arm
                 ctx.fillStyle = '#2b2b2b'; ctx.fillRect(r * 0.4, r * 0.7, r * 1.4, r * 0.25);
-                ctx.fillStyle = eye; ctx.beginPath(); ctx.arc(r * 1.8, r * 0.82, r * 0.22, 0, Math.PI * 2); ctx.fill();
+                circ(r * 1.8, r * 0.82, r * 0.22, eye);
             }
         }
     }

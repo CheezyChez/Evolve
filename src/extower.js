@@ -90,6 +90,13 @@ function spawnFoes(a, kinds, count, hp, dmg){
         arenaAddEnemies(a, { n: 1, kind: k, ai: r.ai, range: r.range, rate: r.rate, speed: r.speed, hp: hp * r.hp, power: dmg * r.dmg, r: r.r, special: r.special || null });
     }
 }
+// what each named boss looks like
+const lordLook = { 1: 'brute', 2: 'beast', 3: 'beast', 4: 'hound', 5: 'golem', 6: 'elemental', 7: 'skeleton', 8: 'eye', 9: 'dragon', 10: 'wraith', 11: 'skeleton', 12: 'golem', 13: 'demon', 14: 'tentacle', 15: 'demon' };
+const spireLook = { fire_elm: 'elemental', water_elm: 'elemental', rock_golem: 'golem', bone_golem: 'skeleton', mech_dino: 'dragon', plant: 'tentacle', crazed: 'demon', minotaur: 'beast',
+    ooze: 'ooze', frost_giant: 'golem', dragon: 'dragon', mech_dragon: 'dragon', construct: 'golem', beholder: 'eye', worm: 'serpent', hydra: 'serpent', colossus: 'golem', lich: 'skeleton',
+    djinni: 'elemental', snake: 'serpent', manticore: 'beast', fiend: 'demon', medusa: 'serpent', ettin: 'brute', faceless: 'tentacle', enchanted: 'wraith', gargoyle: 'golem', chimera: 'beast',
+    gorgon: 'serpent', kraken: 'tentacle', homunculus: 'imp', giant_chicken: 'beast', skeleton_pack: 'skeleton' };
+const spireColor = { fire_elm: '#ff6a1a', water_elm: '#3a8ad8', ooze: '#7cc06a', frost_giant: '#9fd3f0', plant: '#3f8a3a', djinni: '#7a5ad8', bone_golem: '#e8e2d0', mech_dino: '#7f8c9a', mech_dragon: '#7f8c9a', construct: '#b08d57', kraken: '#3a5a8a', giant_chicken: '#e8e2d0' };
 function spawnBoss(a, opts){
     arenaAddEnemies(a, Object.assign({ n: 1, boss: true, r: 7, spawn: 'right' }, opts));
 }
@@ -144,7 +151,7 @@ function spawnTowerFloor(a, st){
     if (boss){
         let ranged = (f / 5) % 2 === 1 || last;
         spawnBoss(a, {
-            kind: 'demon', label: loc(last ? `ex3_toh_lord${d}` : 'ex3_toh_warden'),
+            kind: 'demon', look: last ? lordLook[d] : 'demon', label: loc(last ? `ex3_toh_lord${d}` : 'ex3_toh_warden'),
             ai: ranged ? 'ranged' : 'melee', range: ranged ? 55 : 5, rate: ranged ? 0.8 : 1.1, speed: ranged ? 8 : 16,
             hp: hp * (last ? 30 : 12), power: dmg * 2.5, special: ranged ? ['volley','snipe','volley'] : ['dash','slam','dash']
         });
@@ -291,7 +298,7 @@ function spawnAbyssFloor(a, st){
     let boss = f % 10 === 0;
     spawnFoes(a, ['shade','stalker','wraith','shade','brute'], boss ? count - 4 : count, hp, dmg);
     if (boss){
-        spawnBoss(a, { kind: 'demon', label: loc('ex3_abyss_boss'), ai: 'ranged', range: 55, rate: 0.9, speed: 10, hp: hp * 18, power: dmg * 3, special: ['volley','snipe','summon'], color: '#3b0a52' });
+        spawnBoss(a, { kind: 'demon', look: 'tentacle', label: loc('ex3_abyss_boss'), ai: 'ranged', range: 55, rate: 0.9, speed: 10, hp: hp * 18, power: dmg * 3, special: ['volley','snipe','summon'], color: '#3b0a52' });
     }
     a.title = loc('ex3_abyss_title',[f]);
     arenaBanner(a, boss ? loc('ex3_abyss_banner_boss') : loc('ex3_floor_n',[f]), 1.6);
@@ -480,7 +487,7 @@ function spawnEclipseFloor(a, st){
     let count = Math.min(12, 3 + Math.floor(f / 5));
     let boss = f % 10 === 0;
     spawnFoes(a, ['mummy','scarab','scarab','wraith'], boss ? count - 3 : count, hp, dmg);
-    if (boss){ spawnBoss(a, { kind: 'brute', label: loc('ex3_eclipse_boss'), ai: 'melee', range: 5, rate: 0.7, speed: 8, hp: hp * 15, power: dmg * 3, special: ['slam','dash'], color: '#8a6d3b', r: 8 }); }
+    if (boss){ spawnBoss(a, { kind: 'brute', look: 'golem', label: loc('ex3_eclipse_boss'), ai: 'melee', range: 5, rate: 0.7, speed: 8, hp: hp * 15, power: dmg * 3, special: ['slam','dash'], color: '#8a6d3b', r: 8 }); }
     a.title = loc('ex3_eclipse_title',[f]);
     arenaBanner(a, boss ? loc('ex3_eclipse_banner_boss') : loc('ex3_floor_n',[f]), 1.5);
 }
@@ -551,6 +558,17 @@ export function pyramidState(){
     if (!st){ return null; }
     if (st.floor < 50 && !st.pyr){ return null; }
     if (!st.pyr){ st.pyr = genMaze(Math.floor(Math.random() * 200000) + 1); }
+    // Pharaohs beaten before 3.0.9 gave no treasure: pay it once now
+    if (st.pyr.pharaoh && !st.pyr.paid){
+        st.pyr.paid = 1;
+        let lvl = st.pyr.level || 1;
+        st.stones += 150 * lvl;
+        ex3().relics += 2 + lvl;
+        st.blessed = Math.max(st.blessed || 0, lvl);
+        if (global.resource.Money){ global.resource.Money.amount = Math.max(global.resource.Money.amount, global.resource.Money.max); }
+        eclLog(loc('ex3_pharaoh_treasure',[150 * lvl, 2 + lvl, lvl * 50]));
+        messageQueue(loc('ex3_pharaoh_treasure',[150 * lvl, 2 + lvl, lvl * 50]),'special',false,['progress']);
+    }
     return st.pyr;
 }
 function nodeHp(n, p){
@@ -565,6 +583,7 @@ export function pyramidDeeper(){
     let next = genMaze(Math.floor(Math.random() * 200000) + 1);
     next.level = (p.level || 1) + 1;
     next.pharaoh = true;
+    next.paid = 1;
     st.pyr = next;
     eclLog(loc('ex3_pyr_deeper_log',[next.level]));
     return true;
@@ -618,6 +637,7 @@ function pyramidStep(a, dt){
         }
         else if (n.kind === 'center'){
             p.pharaoh = true;
+            p.paid = 1;
             // the Pharaoh's treasure, right away: Eclipse Stones, Relics, a full treasury and a blessing for your golems
             let lvl = p.level || 1;
             let stones = 150 * lvl, relics = 2 + lvl;
@@ -1068,12 +1088,14 @@ export function spireTick(){
         let boss = sp.boss || 'crazed';
         let name = loc(`portal_mech_boss_${boss}`);
         if (groupBosses.includes(boss)){
-            spawnFoes(a, ['hound','imp','hound'], 9, 1e12, 1);
+            // the group looks like what it is
+            let gk = { swarm: 'scarab', zombie: 'mummy', raptor: 'hound', bandit: 'brute', bat: 'shade', spider: 'scarab', centipede: 'stalker', ape: 'brute', croc: 'stalker' }[boss] || 'hound';
+            spawnFoes(a, [gk], 9, 1e12, 1);
             a.units.forEach(function(u){ if (u.side === 'enemy'){ u.immortal = true; } });
             a.groupFoe = true;
         }
         else {
-            spawnBoss(a, { kind: 'demon', label: name, ai: 'melee', range: 5, rate: 0.6, speed: 6, hp: 1e12, power: 1, special: ['dash','slam'], immortal: true, r: 8 });
+            spawnBoss(a, { kind: 'demon', look: spireLook[boss] || 'demon', color: spireColor[boss] || undefined, label: name, ai: 'melee', range: 5, rate: 0.6, speed: 6, hp: 1e12, power: 1, special: ['dash','slam'], immortal: true, r: 8 });
         }
     }
     // the guardian's health shows the floor's progress
@@ -1102,6 +1124,7 @@ export function spireMap(){
 
 // ------------------------------------------------------------------ per game tick (from main.js long loop)
 export function exTowerDaily(){
+    if (global.portal && global.portal['ex_eclipse'] && global.portal.ex_eclipse.pyr){ pyramidState(); }
     if (global.portal && global.portal['spire'] && document.getElementById('exSpireMap')){ spireTick(); }
     if (global.settings && eclipseVisible() && !global.settings['showEclipse']){ global.settings['showEclipse'] = true; }
     // the temple was uncovered while its page still shows the buried notice (or nothing): draw it again
