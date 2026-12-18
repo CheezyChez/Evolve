@@ -12906,5 +12906,6 @@
   "ex3_wboss_loading": "Finding the Frost Tyrant...",
   "ex3_wboss_daily": "You joined today's fight against the Frost Tyrant!",
   "ex3_wboss_share": "You have dealt %0% of this Frost Tyrant tier yourself!",
-  "ex3_wboss_fell": "The world defeated the Frost Tyrant (tier %0)!"
+  "ex3_wboss_fell": "The world defeated the Frost Tyrant (tier %0)!",
+  "ex3_need_more": "Need more: %0"
 }

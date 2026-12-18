@@ -770,7 +770,7 @@ export function drawEclipseTab(){
         </div>
         <h3 class="has-text-warning" style="margin-top:.6rem">${loc('ex3_eclipse_ups')}</h3>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.4rem">
-            <div v-for="u in ups()" :key="u.k" style="border:1px solid rgba(200,170,90,.5);border-radius:6px;padding:.3rem .5rem">
+            <div v-for="u in ups()" :key="u.k" :class="['ex-card', u.maxed ? 'ex-maxed' : (u.can ? 'ex-can' : 'ex-cant')]" style="border:1px solid rgba(200,170,90,.5);border-radius:6px;padding:.3rem .5rem">
                 <div class="has-text-warning">{{ u.name }} <span class="has-text-advanced">{{ u.lvl }}</span></div>
                 <div>{{ u.desc }}</div>
                 <button class="button is-small" :disabled="!u.can" @click="up(u.k)">{{ u.cost }}</button>
@@ -797,7 +797,7 @@ export function drawEclipseTab(){
                 return Object.keys(eclipseUps).map(function(k){
                     let it = eclipseUps[k], lvl = st.up[k] || 0, maxed = it.max && lvl >= it.max;
                     return { k: k, name: loc(`ex3_${k}`), lvl: it.max ? loc('ex3_lvl_max',[lvl, it.max]) : loc('ex3_lvl',[lvl]),
-                        desc: loc(`ex3_kind_${it.kind}`,[it.val]), can: !maxed && st.stones >= eclipseUpCost(k),
+                        desc: loc(`ex3_kind_${it.kind}`,[it.val]), can: !maxed && st.stones >= eclipseUpCost(k), maxed: !!maxed,
                         cost: maxed ? loc('ex3_maxed') : loc('ex3_buy',[`${eclipseUpCost(k)} ${loc('ex3_cur_stones')}`]) };
                 });
             },

@@ -342,12 +342,13 @@ export function exShopPanel(shop, parent, opts){
         <div v-if="cur()" class="has-text-success" style="margin-bottom:.3rem">{{ cur() }}</div>
         <div v-if="trial()" class="has-text-danger">${loc('ex3_shop_trial')}</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.4rem">
-            <div v-for="it in items()" :key="it.key" style="border:1px solid rgba(128,128,128,.4);border-radius:6px;padding:.35rem .5rem;display:flex;gap:.45rem;align-items:flex-start">
+            <div v-for="it in items()" :key="it.key" :class="['ex-card', it.maxed ? 'ex-maxed' : (it.can ? 'ex-can' : 'ex-cant')]" style="border:1px solid rgba(128,128,128,.4);border-radius:6px;padding:.35rem .5rem;display:flex;gap:.45rem;align-items:flex-start">
                 <span v-html="it.icon"></span>
                 <div style="flex:1;min-width:0">
                     <div class="has-text-warning">{{ it.name }} <span class="has-text-advanced">{{ it.lvl }}</span></div>
                     <div>{{ it.desc }}</div>
                     <div class="has-text-advanced" style="font-size:.85rem">{{ it.now }}</div>
+                    <div v-if="it.need" class="ex-need">{{ it.need }}</div>
                     <button class="button is-small" style="margin-top:.2rem;white-space:normal;height:auto" :disabled="!it.can" @click="buy(it.key)">{{ it.cost }}</button>
                 </div>
             </div>
@@ -377,7 +378,9 @@ export function exShopPanel(shop, parent, opts){
                         lvl: it.max ? loc('ex3_lvl_max',[lvl, it.max]) : loc('ex3_lvl',[lvl]),
                         desc: loc(`ex3_kind_${it.kind}`,[it.val]),
                         now: loc('ex3_now',[loc(`ex3_kind_${it.kind}`,[shop === 'perm' && it.kind === 'know' ? +((1 - (1 - it.val / 100) ** lvl) * 100).toFixed(2) : +(lvl * it.val).toFixed(2)])]),
-                        can: exShopCan(shop, k), cost: costText
+                        can: exShopCan(shop, k), cost: costText, maxed: !!maxed,
+                        // what is missing, so it's clear why you can't buy it yet
+                        need: maxed || exShopCan(shop, k) || trial() ? '' : loc('ex3_need_more',[Object.keys(cost).filter(r => have(r) < cost[r] || (shop === 'perm' && def.cur === 'res' && global.resource[r] && !global.resource[r].display)).map(r => exCurName(r)).join(', ')])
                     };
                 });
             },

@@ -3,6 +3,13 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.6`,
+        date: `12/17/2026`,
+        changes: [
+            `Shops show clearly what you can buy: upgrades you can afford have a green border and a green button, ones you can't afford are dimmed with a dashed border, a red price and a "Need more" line listing what is missing, and maxed ones are gold. This covers the Permanent, Harmony, Tower, Void and Altar upgrades, the Eclipse Temple upgrades and the Christmas shop.`
+        ]
+    },
+    {
         version: `3.0.5`,
         date: `12/17/2026`,
         changes: [
