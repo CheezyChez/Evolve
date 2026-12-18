@@ -3198,6 +3198,66 @@ const techs = {
             return false;
         }
     },
+    // Expansion 3.0 governments are researched later on (they used to be open from the start)
+    ex_gov_eco: {
+        id: 'tech-ex_gov_eco',
+        title: loc('govern_ecotopia'),
+        desc: loc('govern_ecotopia'),
+        category: 'government',
+        era: 'industrialized',
+        reqs: { govern: 2, high_tech: 4 },
+        grant: ['gov_eco',1],
+        cost: {
+            Knowledge(){ return 32000; }
+        },
+        effect: loc('tech_ex_gov_effect',[loc('govern_ecotopia')]),
+        action(){
+            if (payCosts($(this)[0])){
+                return true;
+            }
+            return false;
+        }
+    },
+    // Expansion 3.0 governments are researched later on (they used to be open from the start)
+    ex_gov_strat: {
+        id: 'tech-ex_gov_strat',
+        title: loc('govern_stratocracy'),
+        desc: loc('govern_stratocracy'),
+        category: 'government',
+        era: 'industrialized',
+        reqs: { govern: 2, high_tech: 5 },
+        grant: ['gov_strat',1],
+        cost: {
+            Knowledge(){ return 45000; }
+        },
+        effect: loc('tech_ex_gov_effect',[loc('govern_stratocracy')]),
+        action(){
+            if (payCosts($(this)[0])){
+                return true;
+            }
+            return false;
+        }
+    },
+    // Expansion 3.0 governments are researched later on (they used to be open from the start)
+    ex_gov_merit: {
+        id: 'tech-ex_gov_merit',
+        title: loc('govern_meritocracy'),
+        desc: loc('govern_meritocracy'),
+        category: 'government',
+        era: 'early_space',
+        reqs: { govern: 3, high_tech: 7 },
+        grant: ['gov_merit',1],
+        cost: {
+            Knowledge(){ return 70000; }
+        },
+        effect: loc('tech_ex_gov_effect',[loc('govern_meritocracy')]),
+        action(){
+            if (payCosts($(this)[0])){
+                return true;
+            }
+            return false;
+        }
+    },
     governor: {
         id: 'tech-governor',
         title: loc('tech_governor'),

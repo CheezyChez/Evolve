@@ -486,16 +486,17 @@ function drawGovModal(){
         if (global.civic.govern.type !== 'tribal' && !global.race['warlord']){
             body.append($(`<button class="button gap" data-gov="tribal" @click="setGov('tribal')">${loc(`govern_tribal`)}</button>`));
         }
-        if (global.tech['govern'] >= 2 && global.civic.govern.type !== 'stratocracy'){
+        if (global.tech['gov_strat'] && global.civic.govern.type !== 'stratocracy'){
             body.append($(`<button class="button gap" data-gov="stratocracy" @click="setGov('stratocracy')">${loc(`govern_stratocracy`)}</button>`));
         }
-        if (global.tech['govern'] >= 2 && global.civic.govern.type !== 'ecotopia' && !global.race['warlord']){
+        if (global.tech['gov_eco'] && global.civic.govern.type !== 'ecotopia' && !global.race['warlord']){
             body.append($(`<button class="button gap" data-gov="ecotopia" @click="setGov('ecotopia')">${loc(`govern_ecotopia`)}</button>`));
         }
-        if (global.tech['govern'] >= 3 && global.civic.govern.type !== 'meritocracy' && !global.race['warlord']){
+        if (global.tech['gov_merit'] && global.civic.govern.type !== 'meritocracy' && !global.race['warlord']){
             body.append($(`<button class="button gap" data-gov="meritocracy" @click="setGov('meritocracy')">${loc(`govern_meritocracy`)}</button>`));
         }
-        if (global.civic.govern.type !== 'concord' && !global.race['warlord']){
+        // the Concord needs Federation researched first (and 1,000 Harmony the first time)
+        if (global.tech['gov_fed'] && global.civic.govern.type !== 'concord' && !global.race['warlord']){
             if (global.stats['ex3'] && global.stats.ex3.gov_concord){
                 body.append($(`<button class="button gap" data-gov="concord" @click="setGov('concord')">${loc(`govern_concord`)}</button>`));
             }

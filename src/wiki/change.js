@@ -3,6 +3,13 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.14`,
+        date: `12/17/2026`,
+        changes: [
+            `The new governments are no longer open from the start. Ecotopia is researched after Electronics (32,000 Knowledge), Stratocracy after Fission (45,000), and Meritocracy after Rocketry with Technocracy (70,000). The Concord needs Federation researched first. Tribal stays an early government. A government you are already in stays until you change it.`
+        ]
+    },
+    {
         version: `3.0.13`,
         date: `12/17/2026`,
         changes: [

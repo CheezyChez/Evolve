@@ -12943,5 +12943,6 @@
   "ex3_waygate_title": "Waygate: all mechs diverted to the Demon Lord",
   "ex3_demon_lord": "Elder Demon Lord",
   "ex3_waygate_banner": "Your mechs charge through the Waygate!",
-  "ex3_waygate_sub": "Demon Lord: %0% \u00b7 %1"
+  "ex3_waygate_sub": "Demon Lord: %0% \u00b7 %1",
+  "tech_ex_gov_effect": "Allows your people to form a new type of government: %0."
 }
