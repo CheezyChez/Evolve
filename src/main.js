@@ -8815,7 +8815,7 @@ function midLoop(){
         }
         // Expansion 3.0: Frontier Fort (ARPA) houses soldiers
         if (global.tech['ex_fort']){
-            lCaps['garrison'] += jobScale(global.tech['ex_fort'] * 4);
+            lCaps['garrison'] += jobScale(global.tech['ex_fort'] * (global.race['land_limit'] ? 4 : 6));
         }
         if (global.space['space_barracks'] && !global.race['fasting']){
             let soldiers = actions.space.spc_red.space_barracks.soldiers();

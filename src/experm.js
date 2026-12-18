@@ -215,9 +215,12 @@ export function exArpaBonus(kind){
     let t = global.tech || {};
     let r = function(k){ return t[k] || 0; };
     switch (kind){
-        case 'army': return (global.race && global.race['land_limit'] ? 0 : r('ex_fort')) + r('ex_colosseum') * 2;
-        case 'tax': return r('ex_skyscraper') * 3 + r('ex_shipyard') * 2 + r('ex_hotel') * 2;
-        case 'storage': return r('ex_shipyard') * 3;
+        // one job each: Fort houses soldiers (main.js), Skyscraper taxes, Shipyard storage, Hotel morale + growth,
+        // Observatory Knowledge costs, Colosseum army + minimum morale
+        case 'army': return r('ex_colosseum') * 2;
+        case 'tax': return r('ex_skyscraper') * 3;
+        case 'storage': return r('ex_shipyard') * 4;
+        case 'growth': return r('ex_hotel') * 3;
         case 'know': return Math.min(r('ex_observatory'), 20);
         case 'morale': return Math.min(r('ex_hotel'), 15);
         case 'minmorale': return Math.min(r('ex_colosseum'), 10);

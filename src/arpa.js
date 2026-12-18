@@ -137,7 +137,7 @@ export const arpaProjects = {
             let r = global.tech['ex_fort'] || 0;
             return global.race['land_limit']
                 ? loc('arpa_projects_ex_fort_effect_land',[15, 4, r * 15, r * 4])
-                : loc('arpa_projects_ex_fort_effect',[4, 1, r * 4, r]);
+                : loc('arpa_projects_ex_fort_effect',[6, r * 6]);
         },
         cost: {
             Money(offset,wiki){ return costMultiplier('ex_fort', offset, 400000, 1.07, wiki); },
@@ -171,7 +171,7 @@ export const arpaProjects = {
         grant: 'ex_shipyard',
         effect(){
             let r = global.tech['ex_shipyard'] || 0;
-            return loc('arpa_projects_ex_shipyard_effect',[3, 2, r * 3, r * 2]);
+            return loc('arpa_projects_ex_shipyard_effect',[4, r * 4]);
         },
         cost: {
             Money(offset,wiki){ return costMultiplier('ex_shipyard', offset, 4000000, 1.07, wiki); },
@@ -188,7 +188,7 @@ export const arpaProjects = {
         grant: 'ex_hotel',
         effect(){
             let r = global.tech['ex_hotel'] || 0;
-            return loc('arpa_projects_ex_hotel_effect',[2, 1, r * 2, Math.min(r, 15), 15]);
+            return loc('arpa_projects_ex_hotel_effect',[1, 3, Math.min(r, 15), 15, r * 3]);
         },
         cost: {
             Money(offset,wiki){ return costMultiplier('ex_hotel', offset, 1500000, 1.07, wiki); },

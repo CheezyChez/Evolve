@@ -384,8 +384,8 @@ export const eclipseUps = {
     ec_haste:  { kind: 'golem_rate', val: 10, base: 8, max: 10 },
     ec_dawn:   { kind: 'food', val: 5, base: 4 },
     ec_gold:   { kind: 'tax', val: 5, base: 4 },
-    ec_vault:  { kind: 'storage', val: 5, base: 4 },
-    ec_scroll: { kind: 'know', val: 3, base: 6, max: 10 }
+    ec_vault:  { kind: 'storage', val: 5, base: 4 }
+    // (Eclipse Scrolls, -3% Knowledge costs, was removed in 3.0.2: Knowledge costs were already cut enough)
 };
 export function eclipseUpCost(k){
     let st = eclipseState();

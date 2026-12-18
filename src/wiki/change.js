@@ -3,6 +3,14 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.2`,
+        date: `12/17/2026`,
+        changes: [
+            `ARPA projects no longer overlap, each has its own job: Frontier Fort houses soldiers (6 each in normal runs, no more army %), Skyscraper gives taxes, Grand Shipyard gives storage (+4% each, no more taxes), Grand Hotel gives morale and +3% population growth each (no more taxes), Grand Observatory cuts Knowledge costs, and the Colosseum gives army strength and minimum morale.`,
+            `Eclipse Scrolls (-3% Knowledge costs) removed from the Eclipse Temple upgrades: Knowledge costs were already cut a lot by other bonuses.`
+        ]
+    },
+    {
         version: `3.0.1`,
         date: `12/17/2026`,
         changes: [
