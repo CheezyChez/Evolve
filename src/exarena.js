@@ -17,6 +17,13 @@ export const arenaOpts = { lite: false, fpsCap: 30 };
 
 function rnd(a, b){ return a + Math.random() * (b - a); }
 function dist2(a, b){ let dx = a.x - b.x, dy = a.y - b.y; return dx * dx + dy * dy; }
+function bigNum(v){
+    v = Math.max(0, Math.round(v));
+    if (v < 1e6){ return v.toLocaleString(); }
+    let u = ['M','B','T','Qa','Qi','Sx'], i = -1, x = v / 1000;
+    while (x >= 1000 && i < u.length - 1){ x /= 1000; i++; }
+    return `${x.toFixed(2)}${u[i]}`;
+}
 function clamp(v, lo, hi){ return v < lo ? lo : (v > hi ? hi : v); }
 
 // ------------------------------------------------------------------ arena lifecycle
@@ -688,6 +695,19 @@ function draw(ctx, a, now, opts){
     if (a.timer > 0){ right = `${Math.ceil(a.timer)}s`; }
     if (a.sub){ right = a.sub + (right ? `  ${right}` : ''); }
     if (right){ ctx.textAlign = 'right'; ctx.fillText(right, W - 2, 4.6); ctx.textAlign = 'left'; }
+    // big boss health bar under the header, with the exact numbers (a.bossBar)
+    if (a.bossBar){
+        let b = a.units.find(u => u.boss && u.alive);
+        if (b){
+            let f = Math.max(0, b.hp / b.max);
+            ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(10, 7.5, W - 20, 5);
+            ctx.fillStyle = '#c0392b'; ctx.fillRect(10, 7.5, (W - 20) * f, 5);
+            ctx.strokeStyle = '#ffd66b'; ctx.lineWidth = 0.3; ctx.strokeRect(10, 7.5, W - 20, 5);
+            ctx.fillStyle = '#ffffff'; ctx.font = '3.4px Lato, sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText(`${b.label}: ${bigNum(b.hp)} / ${bigNum(b.max)} (${(f * 100).toFixed(1)}%)`, W / 2, 11.2);
+            ctx.textAlign = 'left';
+        }
+    }
     if (a.bannerT > 0 && a.banner){
         ctx.globalAlpha = Math.min(1, a.bannerT);
         ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, H / 2 - 7, W, 12);

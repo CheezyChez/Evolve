@@ -520,44 +520,59 @@ export function eclipseStart(){
 }
 
 // ------------------------------------------------------------------ The Pyramid (random maze)
-function genMaze(seed){
+// The Pyramid is a square grid maze: walls are carved like a normal maze, then extra openings are knocked through so some
+// routes loop around and join up again. The Entrance is at the bottom middle, the Pharaoh's Tomb at the top middle.
+function genMaze(seed, level){
     let s = seed || 1;
     function sr(){ s = (s * 9301 + 49297) % 233280; return s / 233280; }
-    let nodes = [{ id: 0, parent: -1, depth: 0, kind: 'entrance', kids: [], cleared: true, x: 0.5, y: 0.95 }];
-    let depth = 6 + Math.floor(sr() * 3);
-    let cur = 0;
-    for (let d = 1; d <= depth; d++){
-        // the right way on, plus 1-2 wrong ways that end in dead ends
-        let branches = 2 + (sr() < 0.45 ? 1 : 0);
-        let right = Math.floor(sr() * branches);
-        let next = -1;
-        for (let b = 0; b < branches; b++){
-            let id = nodes.length;
-            let isRight = b === right;
-            nodes.push({ id: id, parent: cur, depth: d, kind: isRight ? (d === depth ? 'center' : 'hall') : 'branch', kids: [], cleared: false });
-            nodes[cur].kids.push(id);
-            if (isRight){ next = id; }
-            else {
-                // dead-end corridor 1-2 rooms long (the last room has some treasure)
-                let len = 1 + Math.floor(sr() * 2);
-                let p = id;
-                for (let k = 1; k <= len; k++){
-                    let did = nodes.length;
-                    nodes.push({ id: did, parent: p, depth: d + k, kind: k === len ? 'dead' : 'branch', kids: [], cleared: false });
-                    nodes[p].kids.push(did);
-                    p = did;
-                }
-            }
-        }
-        cur = next;
+    let N = (level || 1) >= 2 ? 9 : 7;
+    let nodes = [];
+    for (let y = 0; y < N; y++){ for (let x = 0; x < N; x++){ nodes.push({ id: y * N + x, x: x, y: y, links: [], cleared: false, kind: 'hall', depth: 0 }); } }
+    let at = function(x, y){ return x >= 0 && y >= 0 && x < N && y < N ? nodes[y * N + x] : null; };
+    let link = function(a, b){ if (!a.links.includes(b.id)){ a.links.push(b.id); b.links.push(a.id); } };
+    let dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    // carve a maze (depth-first)
+    let start = at(Math.floor(N / 2), N - 1);
+    let seen = { [start.id]: true }, stack = [start];
+    while (stack.length){
+        let c = stack[stack.length - 1];
+        let opts = dirs.map(d => at(c.x + d[0], c.y + d[1])).filter(n => n && !seen[n.id]);
+        if (!opts.length){ stack.pop(); continue; }
+        let n = opts[Math.floor(sr() * opts.length)];
+        link(c, n); seen[n.id] = true; stack.push(n);
     }
-    return { nodes: nodes, at: 0, depth: depth };
+    // knock through extra walls so paths cross over and connect
+    let extra = Math.round(N * N * 0.12);
+    for (let k = 0, tries = 0; k < extra && tries < 500; tries++){
+        let c = nodes[Math.floor(sr() * nodes.length)];
+        let d = dirs[Math.floor(sr() * 4)];
+        let n = at(c.x + d[0], c.y + d[1]);
+        if (n && !c.links.includes(n.id)){ link(c, n); k++; }
+    }
+    // distance from the Entrance sets how tough each room is
+    let dist = { [start.id]: 0 }, q = [start];
+    while (q.length){ let c = q.shift(); c.links.forEach(function(l){ if (dist[l] === undefined){ dist[l] = dist[c.id] + 1; q.push(nodes[l]); } }); }
+    let tomb = at(Math.floor(N / 2), 0);
+    let far = Math.max(...Object.values(dist), 1);
+    nodes.forEach(function(n){
+        n.dist = dist[n.id] || 0;
+        n.depth = Math.max(1, Math.round(n.dist * 8 / far));
+        if (n.links.length === 1){ n.kind = 'dead'; }
+    });
+    start.kind = 'entrance'; start.cleared = true; start.depth = 0;
+    tomb.kind = 'center'; tomb.depth = 9;
+    return { grid: N, nodes: nodes, at: start.id, from: start.id, depth: 9, level: level || 1 };
 }
 export function pyramidState(){
     let st = eclipseState();
     if (!st){ return null; }
     if (st.floor < 50 && !st.pyr){ return null; }
-    if (!st.pyr){ st.pyr = genMaze(Math.floor(Math.random() * 200000) + 1); }
+    // new Pyramids, and old-style ones (before the grid maze) are rebuilt as a grid; a beaten Pharaoh stays beaten
+    if (!st.pyr || !st.pyr.grid){
+        let old = st.pyr;
+        st.pyr = genMaze(Math.floor(Math.random() * 200000) + 1, old && old.level || 1);
+        if (old && old.pharaoh){ st.pyr.pharaoh = true; st.pyr.paid = old.paid; }
+    }
     // Pharaohs beaten before 3.0.9 gave no treasure: pay it once now
     if (st.pyr.pharaoh && !st.pyr.paid){
         st.pyr.paid = 1;
@@ -580,23 +595,23 @@ export function pyramidDeeper(){
     let st = eclipseState();
     let p = pyramidState();
     if (!p || !p.pharaoh || arenaGet('pyramid')){ return false; }
-    let next = genMaze(Math.floor(Math.random() * 200000) + 1);
-    next.level = (p.level || 1) + 1;
+    let next = genMaze(Math.floor(Math.random() * 200000) + 1, (p.level || 1) + 1);
     next.pharaoh = true;
     next.paid = 1;
     st.pyr = next;
     eclLog(loc('ex3_pyr_deeper_log',[next.level]));
     return true;
 }
+// a room you can go to: any room you have cleared, or any room joined to one you have cleared
+export function pyramidCanGo(p, n){
+    return !!n && (n.cleared || n.links.some(l => p.nodes[l].cleared));
+}
 export function pyramidMove(id){
     let p = pyramidState();
     if (!p || arenaGet('pyramid')){ return false; }
-    let cur = p.nodes[p.at];
     let n = p.nodes[id];
-    if (!n){ return false; }
-    // you can step to a room next to where you are, or go back to any room you've already cleared
-    let adjacent = cur.kids.includes(id) || cur.parent === id;
-    if (!adjacent && !n.cleared){ return false; }
+    if (!pyramidCanGo(p, n) || id === p.at){ return false; }
+    p.from = p.at;
     p.at = id;
     if (!n.cleared){ startPyramidFight(p, n); }
     return true;
@@ -616,6 +631,7 @@ function startPyramidFight(p, n){
         spawnBoss(a, { kind: 'pharaoh', label: loc('ex3_pharaoh'), ai: 'ranged', range: 50, rate: 0.7, speed: 9, hp: hp * 20, power: dmg * 4, special: ['volley','summon','slam'], color: '#3a2a12', r: 8, summonGap: 20 });
         a.cfg.onSummon = function(ar){ spawnFoes(ar, ['mummy','scarab'], 2, hp * 0.15, dmg); };
         arenaBanner(a, loc('ex3_pharaoh_banner'), 3);
+        a.bossBar = true;
     }
     else {
         spawnFoes(a, ['mummy','scarab','wraith','scarab'], Math.min(10, 3 + n.depth), hp, dmg);
@@ -684,9 +700,8 @@ export function pyramidRetreat(){
     if (!p){ return; }
     let a = arenaGet('pyramid');
     if (a){
-        let n = p.nodes[a.node];
         arenaRemove('pyramid');
-        p.at = n.parent >= 0 ? n.parent : 0;
+        p.at = p.from !== undefined && p.nodes[p.from] && p.nodes[p.from].cleared ? p.from : p.nodes.find(n => n.kind === 'entrance').id;
     }
 }
 
@@ -937,11 +952,11 @@ function drawPyramid(el){
         <div class="has-text-advanced">${loc('ex3_pyramid_desc')}</div>
         <div class="has-text-warning" style="margin-top:.2rem">{{ goal() }}</div>
         <div style="display:flex;gap:.8rem;flex-wrap:wrap;align-items:flex-start;margin-top:.4rem">
-            <div style="flex:0 0 auto"><div v-html="map()"></div>
+            <div style="flex:0 0 auto"><div class="ex-pyr-map" v-html="map()"></div>
                 <div style="font-size:.8rem;display:flex;flex-wrap:wrap;gap:.2rem .7rem;max-width:300px;margin-top:.2rem">
                     <span><span style="color:#ffd66b">&#9679;</span> ${loc('ex3_pyr_key_you')}</span>
                     <span><span style="color:#c9a86a">&#9679;</span> ${loc('ex3_pyr_key_cleared')}</span>
-                    <span><span style="color:#5a5a5a">&#10006;</span> ${loc('ex3_pyr_key_dead')}</span>
+                    <span><span style="color:#e0b84a">&#9670;</span> ${loc('ex3_pyr_key_dead')}</span>
                     <span><span style="color:#ffe7a3">?</span> ${loc('ex3_pyr_key_unknown')}</span>
                     <span><span style="color:#ffd66b">&#9813;</span> ${loc('ex3_pyr_key_tomb')}</span>
                 </div>
@@ -949,11 +964,8 @@ function drawPyramid(el){
             <div style="flex:1;min-width:14rem">
                 <div class="has-text-warning">{{ where() }}</div>
                 <div v-if="!fighting()" style="display:flex;flex-direction:column;gap:.3rem;margin-top:.3rem">
+                    <div class="has-text-advanced">${loc('ex3_pyr_click')}</div>
                     <button v-for="c in exits()" :key="c.id" class="button is-small" @click="go(c.id)">{{ c.label }}</button>
-                    <div v-if="back().length" class="has-text-advanced" style="margin-top:.3rem">${loc('ex3_pyr_return')}</div>
-                    <div style="display:flex;flex-wrap:wrap;gap:.25rem">
-                        <button v-for="c in back()" :key="'b'+c.id" class="button is-small is-outlined" @click="go(c.id)">{{ c.label }}</button>
-                    </div>
                     <button v-if="pharaoh()" class="button is-warning" style="margin-top:.4rem" @click="deeper()">{{ deeperLabel() }}</button>
                     <button v-if="pharaoh()" class="button is-danger" style="margin-top:.4rem" @click="curse()">${loc('ex3_pharaoh_reset')}</button>
                     <div v-if="pharaoh()" class="has-text-advanced" v-html="proj()"></div>
@@ -968,9 +980,11 @@ function drawPyramid(el){
     let tick = { n: 0 };
     let roomName = function(n){
         if (n.kind === 'entrance'){ return loc('ex3_pyr_entrance'); }
-        if (n.kind === 'center' && n.cleared){ return loc('ex3_pyr_center_done'); }
+        if (n.kind === 'center'){ return loc(n.cleared ? 'ex3_pyr_center_done' : 'ex3_pyr_center'); }
         return loc(n.cleared ? 'ex3_pyr_room_done' : 'ex3_pyr_room_unknown',[n.depth]);
     };
+    // click a room on the map to go there
+    $(document).off('click.exPyr').on('click.exPyr', '.ex-pyr-map [data-room]', function(){ pyramidMove(Number(this.getAttribute('data-room'))); tick.n++; });
     vBind({
         el: `#${id}`,
         data: { t: tick },
@@ -980,23 +994,15 @@ function drawPyramid(el){
             exits(){
                 this.t.n;
                 let q = pyramidState(), n = q.nodes[q.at];
-                return n.kids.map(function(k, i){
+                return n.links.map(function(k){
                     let c = q.nodes[k];
-                    let txt = c.cleared ? roomName(c) : loc('ex3_pyr_unexplored_d',[c.depth]);
-                    if (deadBranch(q, k)){ txt += ` ${loc('ex3_pyr_not_this_way')}`; }
-                    return { id: k, label: loc('ex3_pyr_path',[i + 1, txt]) };
+                    let dir = c.y < n.y ? 'n' : (c.y > n.y ? 's' : (c.x > n.x ? 'e' : 'w'));
+                    return { id: k, label: loc('ex3_pyr_dir',[loc(`ex3_pyr_dir_${dir}`), c.cleared ? roomName(c) : loc('ex3_pyr_unexplored_d',[c.depth])]) };
                 });
             },
-            goal(){ this.t.n; let q = pyramidState(); return q.pharaoh ? loc('ex3_pyr_goal_done',[q.level || 1]) : loc('ex3_pyr_goal',[q.depth, q.nodes[q.at].depth, q.level || 1]); },
+            goal(){ this.t.n; let q = pyramidState(); return q.pharaoh ? loc('ex3_pyr_goal_done',[q.level || 1]) : loc('ex3_pyr_goal2',[q.level || 1, q.nodes.filter(n => n.cleared).length, q.nodes.length]); },
             deeper(){ pyramidDeeper(); this.t.n++; },
             deeperLabel(){ this.t.n; return loc('ex3_pyr_deeper',[(pyramidState().level || 1) + 1]); },
-            back(){
-                this.t.n;
-                let p = pyramidState();
-                let n = p.nodes[p.at];
-                return p.nodes.filter(c => c.cleared && c.id !== p.at && c.kids.length > 1 || (c.id === n.parent && c.cleared)).filter(c => c.id !== p.at)
-                    .map(c => ({ id: c.id, label: roomName(c) }));
-            },
             go(k){ pyramidMove(k); this.t.n++; },
             retreat(){ pyramidRetreat(); this.t.n++; },
             pharaoh(){ this.t.n; return pyramidState().pharaoh ? true : false; },
@@ -1009,50 +1015,33 @@ function drawPyramid(el){
     every(id, tick);
 }
 
-// a way that you have followed to its dead end (all cleared, no way on)
-function deadBranch(p, id){
-    let n = p.nodes[id];
-    if (!n.cleared){ return false; }
-    if (n.kind === 'dead'){ return true; }
-    return n.kids.length > 0 && n.kids.every(k => deadBranch(p, k));
-}
-// The maze as you've explored it (unexplored rooms show as "?", the ways out of your room are numbered)
+// The maze map: a square grid. Rooms you've cleared are gold, rooms you can walk into show "?", the rest is dark.
+// Every gold or "?" room can be clicked.
 function mazeSvg(p){
-    let w = 300, h = 230;
-    let byDepth = {};
+    let N = p.grid, cs = Math.floor(300 / N), pad = 6, w = N * cs + pad * 2;
+    let cx = n => pad + n.x * cs, cy = n => pad + n.y * cs;
+    let out = '';
     p.nodes.forEach(function(n){
-        let seen = n.cleared || (p.nodes[n.parent] && p.nodes[n.parent].cleared) || n.id === p.at;
-        if (!seen){ return; }
-        (byDepth[n.depth] = byDepth[n.depth] || []).push(n);
+        let go = pyramidCanGo(p, n);
+        let known = n.cleared || go;
+        let x = cx(n), y = cy(n);
+        let fill = n.id === p.at ? '#ffd66b' : (n.cleared ? '#c9a86a' : (go ? '#5a4520' : '#1a1206'));
+        if (n.kind === 'center' && !n.cleared){ fill = go ? '#7a5a10' : '#3a2a08'; }
+        out += `<rect ${go && n.id !== p.at ? `data-room="${n.id}" style="cursor:pointer"` : ''} x="${x + 1}" y="${y + 1}" width="${cs - 2}" height="${cs - 2}" fill="${fill}" rx="2"><title>${known ? (n.kind === 'center' ? loc('ex3_pyr_key_tomb') : (n.cleared ? loc('ex3_pyr_key_cleared') : loc('ex3_pyr_key_unknown'))) : ''}</title></rect>`;
+        let mark = n.kind === 'entrance' ? 'E' : (n.kind === 'center' ? '&#9813;' : (!n.cleared && go ? '?' : (n.kind === 'dead' && n.cleared ? '&#9670;' : '')));
+        if (mark){ out += `<text ${go && n.id !== p.at ? `data-room="${n.id}" style="cursor:pointer"` : ''} x="${x + cs / 2}" y="${y + cs / 2 + cs * 0.15}" font-size="${Math.round(cs * 0.45)}" text-anchor="middle" fill="${n.cleared || n.id === p.at ? '#3a2c14' : '#ffe7a3'}">${mark}</text>`; }
+        // walls: drawn where two rooms are not joined (and always around the edge)
+        let wall = function(x1, y1, x2, y2){ out += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#e8d29a" stroke-width="2" stroke-linecap="round" opacity="${known ? 0.9 : 0.25}"/>`; };
+        let nb = (dx, dy) => p.nodes.find(m => m.x === n.x + dx && m.y === n.y + dy);
+        let e = nb(1, 0), sth = nb(0, 1);
+        if (!e || !n.links.includes(e.id)){ wall(x + cs, y, x + cs, y + cs); }
+        if (!sth || !n.links.includes(sth.id)){ wall(x, y + cs, x + cs, y + cs); }
+        if (n.x === 0){ wall(x, y, x, y + cs); }
+        if (n.y === 0){ wall(x, y, x + cs, y); }
     });
-    let maxD = Math.max(...Object.keys(byDepth).map(Number), 1);
-    let pos = {};
-    Object.keys(byDepth).forEach(function(d){
-        let row = byDepth[d];
-        row.forEach(function(n, i){ pos[n.id] = [20 + (w - 40) * (i + 1) / (row.length + 1), h - 15 - (h - 30) * Number(d) / Math.max(maxD, p.depth)]; });
-    });
-    let lines = '', dots = '';
-    p.nodes.forEach(function(n){
-        if (!pos[n.id]){ return; }
-        let [x, y] = pos[n.id];
-        if (n.parent >= 0 && pos[n.parent]){
-            let dead = deadBranch(p, n.id);
-            lines += `<line x1="${pos[n.parent][0]}" y1="${pos[n.parent][1]}" x2="${x}" y2="${y}" stroke="${dead ? '#5a4a30' : (n.cleared ? '#e0c080' : '#8a6d3b')}" stroke-width="${n.cleared ? 3 : 2}" ${n.cleared ? '' : 'stroke-dasharray="3 3"'}/>`;
-        }
-        let dead = n.cleared && deadBranch(p, n.id);
-        let col = n.id === p.at ? '#ffd66b' : (dead ? '#5a5a5a' : (n.cleared ? '#c9a86a' : '#3a2c14'));
-        if (n.id === p.at){ dots += `<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="#ffd66b" stroke-width="2" opacity=".7"/>`; }
-        dots += `<circle cx="${x}" cy="${y}" r="${n.kind === 'center' ? 10 : 7}" fill="${col}" stroke="#ffe7a3" stroke-width="1"/>`;
-        let mark = n.kind === 'entrance' ? 'E' : (n.kind === 'center' ? '&#9813;' : (dead ? '&#10006;' : (!n.cleared ? '?' : '')));
-        if (mark){ dots += `<text x="${x}" y="${y + 3.5}" font-size="9" text-anchor="middle" fill="${n.kind === 'center' ? '#3a2c14' : '#ffe7a3'}">${mark}</text>`; }
-        // number the ways out of your room, the same as the buttons
-        let here = p.nodes[p.at];
-        let way = here.kids.indexOf(n.id);
-        if (way >= 0){ dots += `<text x="${x + 10}" y="${y - 7}" font-size="10" font-weight="bold" fill="#7cf2ff">${way + 1}</text>`; }
-    });
-    return `<svg class="ex-art" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${loc('ex3_pyramid')}" style="background:linear-gradient(#3a2c14,#1f1608);border-radius:6px">
-        <path d="M${w / 2} 6 L${w - 6} ${h - 4} L6 ${h - 4}z" fill="none" stroke="rgba(255,231,163,.25)" stroke-width="2"/>
-        <text x="${w / 2}" y="20" font-size="9" text-anchor="middle" fill="rgba(255,214,107,.75)">&#9813; ${loc('ex3_pyr_key_tomb')}</text>${lines}${dots}</svg>`;
+    let me = p.nodes[p.at];
+    out += `<rect x="${cx(me) + 1}" y="${cy(me) + 1}" width="${cs - 2}" height="${cs - 2}" fill="none" stroke="#fff" stroke-width="2" rx="2"/>`;
+    return `<svg class="ex-art" viewBox="0 0 ${w} ${w}" width="${w}" height="${w}" role="img" aria-label="${loc('ex3_pyramid')}" style="background:#120c02;border-radius:6px">${out}</svg>`;
 }
 
 function eclipseBanner(){
@@ -1076,14 +1065,20 @@ export function spireTick(){
     if (!global.portal || !global.portal['spire'] || !global.portal['mechbay']){ arenaRemove('spire'); return; }
     let sp = global.portal.spire;
     let a = arenaGet('spire');
-    if (!a || spireFloorSeen !== sp.count){
-        spireFloorSeen = sp.count;
+    // with the Waygate open, every mech is diverted to fight the Demon Lord (as in the base game)
+    let wg = global.portal['waygate'];
+    let lord = !!(wg && global.tech['waygate'] >= 2 && wg.on === 1 && wg.progress < 100);
+    let key = lord ? 'lord' : sp.count;
+    if (!a || spireFloorSeen !== key){
+        spireFloorSeen = key;
+        if (lord){ arenaRemove('spire'); }
         let terrain = arenaTerrain('spire', sp.count * 17 + 3, { n: 5 });
         Object.keys(sp.status || {}).forEach(function(h, i){
             let t = hazardTerrain[h];
             if (t){ for (let k = 0; k < 3; k++){ terrain.push({ t: t, x: 40 + ((i * 37 + k * 29) % 90), y: 15 + ((i * 23 + k * 31) % 60), r: 5 + k, power: 0 }); } }
         });
-        a = arenaCreate('spire', { theme: 'spire', indestructible: true, terrain: terrain, title: loc('ex_scene_spire',[sp.count]) });
+        a = arenaCreate('spire', { theme: 'spire', indestructible: true, terrain: terrain, title: lord ? loc('ex3_waygate_title') : loc('ex_scene_spire',[sp.count]) });
+        a.lord = lord;
         a.ground = sp.type;
         let mechs = global.portal.mechbay.mechs || [];
         let active = Math.min(mechs.length, global.portal.mechbay.active || mechs.length);
@@ -1109,7 +1104,12 @@ export function spireTick(){
         });
         let boss = sp.boss || 'crazed';
         let name = loc(`portal_mech_boss_${boss}`);
-        if (groupBosses.includes(boss)){
+        if (lord){
+            spawnBoss(a, { kind: 'demon', look: 'demon', color: '#5a0a0a', label: loc('ex3_demon_lord'), ai: 'melee', range: 6, rate: 0.6, speed: 5, hp: 1e12, power: 1, special: ['dash','slam'], immortal: true, r: 11 });
+            a.bossBar = true;
+            arenaBanner(a, loc('ex3_waygate_banner'), 3);
+        }
+        else if (groupBosses.includes(boss)){
             // the group looks like what it is
             let gk = { swarm: 'scarab', zombie: 'mummy', raptor: 'hound', bandit: 'brute', bat: 'shade', spider: 'scarab', centipede: 'stalker', ape: 'brute', croc: 'stalker' }[boss] || 'hound';
             spawnFoes(a, [gk], 9, 1e12, 1);
@@ -1120,8 +1120,8 @@ export function spireTick(){
             spawnBoss(a, { kind: 'demon', look: spireLook[boss] || 'demon', color: spireColor[boss] || undefined, label: name, ai: 'melee', range: 5, rate: 0.6, speed: 6, hp: 1e12, power: 1, special: ['dash','slam'], immortal: true, r: 8 });
         }
     }
-    // the guardian's health shows the floor's progress
-    let left = Math.max(0, 1 - (sp.progress || 0) / 100);
+    // the guardian's health shows the floor's progress (or the Demon Lord fight's progress)
+    let left = Math.max(0, 1 - ((lord ? wg.progress : sp.progress) || 0) / 100);
     let foes = a.units.filter(u => u.side === 'enemy');
     foes.forEach(function(u, i){
         if (a.groupFoe){
@@ -1131,7 +1131,7 @@ export function spireTick(){
         }
         else { u.hp = u.max * Math.max(0.01, left); }
     });
-    a.sub = loc('ex3_spire_sub',[+(sp.progress || 0).toFixed(1), loc(`portal_spire_type_${sp.type}`)]);
+    a.sub = lord ? loc('ex3_waygate_sub',[+(wg.progress || 0).toFixed(1), wg.time || '']) : loc('ex3_spire_sub',[+(sp.progress || 0).toFixed(1), loc(`portal_spire_type_${sp.type}`)]);
 }
 export function spireMap(){
     setTimeout(function(){

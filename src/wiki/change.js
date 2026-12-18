@@ -3,6 +3,15 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.12`,
+        date: `12/17/2026`,
+        changes: [
+            `The Pyramid is now a square maze (7x7, 9x9 on deeper levels) with walls, and some paths loop around and join up again. Click any room on the map to go there: any room you have cleared, or any room joined to one. You can also pick North, South, East or West. Dead ends hold bigger treasure. A Pyramid you were already exploring is rebuilt as a grid (a beaten Pharaoh stays beaten).`,
+            `The Pharaoh fight shows a big health bar at the top with the Pharaoh's exact health.`,
+            `With the Waygate open, the Spire battle switches to all your mechs fighting the Elder Demon Lord, with a health bar that follows the Waygate's progress.`
+        ]
+    },
+    {
         version: `3.0.11`,
         date: `12/17/2026`,
         changes: [
