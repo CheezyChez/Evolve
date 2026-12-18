@@ -3,6 +3,14 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.5`,
+        date: `12/17/2026`,
+        changes: [
+            `The Frost Tyrant is now a worldwide boss: every player fights the same Tyrant online and all damage adds up. Send as many soldiers as you want; they deal damage every second (soldiers x army strength) until you recall them. Each tier has 1 billion health and the next has twice as much. Rewards: 15 Candy Canes when you first send troops each day, 10 for every 10% of a tier you deal yourself, and 40 for every tier the world beats while your troops are out. Troops only fight while you are online.`,
+            `Daily quests are easier for new players: smaller goals (10 buildings, 3 technologies, Knowledge equal to your cap, 45 days, spend 100 Candy Canes), and quests that need soldiers are swapped out until you have an army.`
+        ]
+    },
+    {
         version: `3.0.4`,
         date: `12/17/2026`,
         changes: [

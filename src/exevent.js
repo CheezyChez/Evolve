@@ -93,6 +93,7 @@ function current(){
         let id = exEvents.xmas.id(now);
         if (s.id !== id){
             // a new Christmas: fresh canes and shop (permanent prizes you already have stay)
+            if (s.boss && s.boss.sent > 0 && global.civic && global.civic.garrison){ global.civic.garrison.workers += s.boss.sent; }
             s.id = id; s.canes = 50; s.earned = 50; s.spent = 0; s.perks = {}; s.bought = {}; s.gift = ''; s.frac = 0;
             s.q = { day: '', list: [] }; s.boss = { best: 0, day: '', paid: 0 }; s.snow = { day: '', won: {} };
             s.end = exEvents.xmas.end(now);
@@ -137,10 +138,18 @@ exHooks.eventBonus = function(kind){
 // Once per long game loop: earn Candy Canes and resync the clock.
 // Expansion 3.0: passive Candy Canes come from real time played (1 per real minute), not game days or population,
 // so Time Speed and huge populations don't make them too easy. Daily quests, the boss and snowball fights give the rest.
+let lastWorld = 0;
 export function eventTick(){
     if (!net.checked || Date.now() - net.checked > 600000){ eventSync(); }
     let ev = current();
+    // the event ended (or the game went offline for good): troops at the Frost Tyrant come home
+    if (!ev && net.offset !== null && global.stats.ex_event && global.stats.ex_event.boss && global.stats.ex_event.boss.sent > 0){ bossRecall(); }
     if (!ev || !global.race || global.race.species === 'protoplasm'){ return; }
+    let tnow = Date.now();
+    let secs = lastWorld ? Math.min(5, (tnow - lastWorld) / 1000) : 0;
+    lastWorld = tnow;
+    worldTick(ev, secs);
+    if (document.getElementById('exEvent')){ worldArena(ev); }
     let now = Date.now();
     if (!ev.s.realT || now - ev.s.realT > 600000){ ev.s.realT = now; }
     let mins = (now - ev.s.realT) / 60000;
@@ -169,7 +178,7 @@ function questValue(type, s){
         case 'knowledge': return global.stats.know || 0;
         case 'days': return global.stats.days || 0;
         case 'snowball': return Object.keys(s.snow.won || {}).length && s.snow.day === s.q.day ? 1 : 0;
-        case 'boss': return s.boss.day === s.q.day ? 1 : 0;
+        case 'boss': return s.boss.day === s.q.day ? 1 : 0;   // sent troops to the Frost Tyrant today
         case 'spend': return s.spent;
         case 'soldiers': return global.civic && global.civic.garrison ? global.civic.garrison.workers : 0;
     }
@@ -178,31 +187,35 @@ function questValue(type, s){
 function questMake(type, s){
     let base = questValue(type, s);
     switch (type){
-        case 'build': return { type, base, need: 15, reward: 50 };
-        case 'citizens': return { type, base: 0, need: Math.max(25, Math.round(base * 1.05) + 5), reward: 40 };
-        case 'research': return { type, base, need: 5, reward: 60 };
-        case 'knowledge': return { type, base, need: Math.max(5000, Math.round((global.resource.Knowledge ? global.resource.Knowledge.max : 1000) * 2)), reward: 50 };
-        case 'days': return { type, base, need: 60, reward: 40 };
+        // kept small so a brand new civilization can finish them too
+        case 'build': return { type, base, need: 10, reward: 50 };
+        case 'citizens': return { type, base: 0, need: Math.max(10, Math.round(base * 1.03) + 3), reward: 40 };
+        case 'research': return { type, base, need: 3, reward: 60 };
+        case 'knowledge': return { type, base, need: Math.max(500, Math.round(global.resource.Knowledge ? global.resource.Knowledge.max : 500)), reward: 50 };
+        case 'days': return { type, base, need: 45, reward: 40 };
         case 'snowball': return { type, base: 0, need: 1, reward: 60 };
         case 'boss': return { type, base: 0, need: 1, reward: 50 };
-        case 'spend': return { type, base, need: 200, reward: 40 };
-        case 'soldiers': return { type, base: 0, need: Math.max(10, Math.round(base * 1.1) + 2), reward: 40 };
+        case 'spend': return { type, base, need: 100, reward: 40 };
+        case 'soldiers': return { type, base: 0, need: Math.max(5, Math.round(base * 1.05) + 2), reward: 40 };
     }
 }
 function questTick(ev){
     let s = ev.s;
     let day = ev.now.toISOString().slice(0, 10);
-    if (s.q.day !== day){
+    // v2 quests are easier: re-roll today's list once if none of it is finished yet
+    if (s.q.day !== day || (s.q.v !== 2 && !s.q.list.some(q => q.done))){
         // the same three quests for everyone that day (picked from the date)
         let seed = Number(day.replace(/-/g, '')) % 233280;
-        let pool = questPool.slice();
+        // quests that need an army are swapped out for players who don't have one yet
+        let army = global.civic && global.civic.garrison && global.civic.garrison.display && global.civic.garrison.max >= 5;
+        let pool = questPool.filter(k => army || !['snowball','boss','soldiers'].includes(k));
         let list = [];
         for (let i = 0; i < 3; i++){
             seed = (seed * 9301 + 49297) % 233280;
             let k = pool.splice(Math.floor(seed / 233280 * pool.length), 1)[0];
             list.push(questMake(k, s));
         }
-        s.q = { day: day, list: list };
+        s.q = { day: day, list: list, v: 2 };
     }
     s.q.list.forEach(function(q){
         if (q.done){ return; }
@@ -216,72 +229,137 @@ function questTick(ev){
     });
 }
 
-// ------------------------------------------------------------------ the Frost Tyrant (boss fight)
-// Endless tiers: each tier has 5x the health of the last, and the fight lasts 90 seconds. Soldiers that get knocked
-// out come home wounded. Huge armies (or edited saves) only reach a few more tiers, because health grows so fast.
+// ------------------------------------------------------------------ the Frost Tyrant (worldwide boss)
+// One Frost Tyrant for every player: its health is shared online, so everyone's damage adds up. Deploy as many soldiers
+// as you want; while they fight they deal damage every second (soldiers x army strength), which is sent to the shared
+// counter every 15 seconds. Each tier has 1 billion health and every tier doubles. The event tab needs a connection,
+// so nothing is dealt (or lost) while you are offline.
+const worldUrl = 'https://abacus.jasoncameron.dev';
+const worldNs = 'evolve-fanfork-v3', worldKey = 'frost-tyrant-2026';
+// this counter's own key (anyone can read it in the game files; it only lets the game add damage)
+const worldTok = 'e99d2f22-d639-4ac1-87f4-2b19e8d84afe';
+const world = { total: null, err: false, busy: false, last: 0, synced: 0 };
 function soldierPower(){ return global.civic && global.civic.garrison ? Math.max(1, armyRating(100, 'army', 0) / 100) : 1; }
-function bossHp(t){ return 2e5 * (5 ** (t - 1)); }
-const bossFight = { sent: 0, ko: 0, tier: 1 };
-export function bossStart(){
+export function tyrantTierHp(t){ return 1e9 * (2 ** (t - 1)); }
+// which tier the world is on, and how much of it is left
+export function tyrantTier(total){
+    let t = 1, left = total || 0;
+    while (left >= tyrantTierHp(t) && t < 60){ left -= tyrantTierHp(t); t++; }
+    return { tier: t, done: left, hp: tyrantTierHp(t) };
+}
+function bossState(s){
+    let b = s.boss;
+    ['best','sent','pending','dealt','lastTier','share','shareTier'].forEach(function(k){ if (typeof b[k] !== 'number' || !isFinite(b[k])){ b[k] = 0; } });
+    if (typeof b.day !== 'string'){ b.day = ''; }
+    return b;
+}
+function worldSync(ev){
+    if (world.busy || typeof fetch !== 'function'){ return; }
+    let b = bossState(ev.s);
+    let send = Math.floor(b.pending);
+    world.busy = true;
+    let req = send >= 1
+        ? fetch(`${worldUrl}/update/${worldNs}/${worldKey}?value=${send}`, { method: 'POST', headers: { Authorization: `Bearer ${worldTok}` }, cache: 'no-store' })
+        : fetch(`${worldUrl}/get/${worldNs}/${worldKey}`, { cache: 'no-store' });
+    req.then(r => r.json()).then(function(j){
+        if (typeof j.value !== 'number'){ throw new Error('bad'); }
+        if (send >= 1){ b.pending = Math.max(0, b.pending - send); b.dealt += send; }
+        world.total = j.value; world.err = false; world.synced = Date.now();
+        worldRewards(ev);
+    }).catch(function(){ world.err = true; }).finally(function(){ world.busy = false; world.last = Date.now(); });
+}
+function reward(ev, n, msg){
+    ev.s.canes += n; ev.s.earned += n;
+    messageQueue(`${msg} ${loc('ex3_canes_won',[n])}`,'success',false,['events']);
+}
+// tiers the world beat while your troops were out, and your own share of the current tier
+function worldRewards(ev){
+    let b = bossState(ev.s);
+    let w = tyrantTier(world.total);
+    if (!b.lastTier){ b.lastTier = w.tier; }
+    if (w.tier > b.lastTier){
+        if (b.sent > 0 || b.share > 0){
+            let n = Math.min(5, w.tier - b.lastTier);
+            reward(ev, 40 * n, loc('ex3_wboss_fell',[w.tier - 1]));
+            b.best = Math.max(b.best, w.tier - 1);
+            ev.s.boss_best = Math.max(ev.s.boss_best, w.tier - 1);
+        }
+        b.lastTier = w.tier;
+    }
+    if (b.shareTier !== w.tier){ b.shareTier = w.tier; b.share = 0; }
+}
+// your damage this tick (called from eventTick with real seconds)
+function worldTick(ev, secs){
+    let b = bossState(ev.s);
+    if (b.sent > 0 && !world.err && world.total !== null){
+        let dmg = b.sent * soldierPower() * secs;
+        b.pending += dmg;
+        // every 10% of the tier you deal yourself gives 10 Candy Canes (up to 10 times per tier)
+        let w = tyrantTier(world.total);
+        if (b.shareTier === w.tier){
+            let before = Math.floor(b.share / (w.hp * 0.1));
+            b.share += dmg;
+            let after = Math.min(10, Math.floor(b.share / (w.hp * 0.1)));
+            if (after > before){ reward(ev, 10 * (after - before), loc('ex3_wboss_share',[after * 10])); }
+        }
+    }
+    let wait = b.sent > 0 || b.pending >= 1 ? 15000 : 30000;
+    if (Date.now() - world.last > wait){ worldSync(ev); }
+}
+export function bossDeploy(n){
     let ev = current();
-    if (!ev || arenaGet('xmasboss')){ return false; }
-    let n = Math.min(exFreeSoldiers(), 400);
-    if (n <= 0){ return false; }
+    if (!ev || world.err || world.total === null){ return false; }
+    n = Math.min(Math.floor(n), exFreeSoldiers());
+    if (!(n > 0)){ return false; }
+    let b = bossState(ev.s);
     global.civic.garrison.workers -= n;
-    bossFight.sent = n; bossFight.ko = 0; bossFight.tier = 1;
-    let a = arenaCreate('xmasboss', {
-        theme: 'xmas', title: loc('ex3_boss_title',[1]), timer: 90,
-        terrain: arenaTerrain('xmas', 777, { n: 6 }),
-        onUnitLost(side, k){ if (side === 'ally'){ bossFight.ko += k; } },
-        onStep(ar){
-            ar.sub = loc('ex3_arena_sub',[arenaAlive(ar, 'ally').toLocaleString(), '']);
-            let boss = ar.units.find(u => u.side === 'enemy' && u.boss && u.alive);
-            if (ar.t > 60 && boss && !boss.enraged){ boss.enraged = true; boss.power *= 3; boss.rate *= 1.5; arenaBanner(ar, loc('ex3_boss_enrage'), 2); }
-            if (!boss && ar.state === 'fight'){
-                bossFight.tier++;
-                spawnTyrant(ar, bossFight.tier);
-            }
-            if (arenaAlive(ar, 'ally') === 0 && ar.state === 'fight'){ ar.state = 'lost'; bossEnd(ar); }
-        },
-        onEnd(why, ar){ bossEnd(ar); }
-    });
-    let p = soldierPower();
-    arenaAddAllies(a, { n: n, power: p, hp: 100, rate: 1.3, range: 34, speed: 15, kind: 'soldier' });
-    spawnTyrant(a, 1);
-    ev.s.boss.day = ev.now.toISOString().slice(0, 10);
+    b.sent += n;
+    let day = ev.now.toISOString().slice(0, 10);
+    if (b.day !== day){ b.day = day; reward(ev, 15, loc('ex3_wboss_daily')); }
+    worldArena(ev);
     return true;
 }
-function spawnTyrant(a, t){
-    a.title = loc('ex3_boss_title',[t]);
-    arenaAddEnemies(a, { n: 1, boss: true, kind: 'snowlord', label: loc('ex3_boss_name',[t]), ai: 'ranged', range: 60, rate: 1.1, speed: 10,
-        hp: bossHp(t), power: 120, special: ['frost','volley','dash'], r: 8, spawn: 'right', color: '#1d4f8a' });
-    arenaAddEnemies(a, { n: 2 + t, kind: 'hound', ai: 'melee', speed: 24, rate: 1.4, hp: bossHp(t) * 0.02, power: 80, color: '#8fb8de' });
-    if (t > 1){ arenaBanner(a, loc('ex3_boss_next',[t]), 2); }
+export function bossRecall(){
+    let s = state();
+    let b = bossState(s);
+    if (b.sent > 0 && global.civic && global.civic.garrison){ global.civic.garrison.workers += b.sent; }
+    b.sent = 0;
+    arenaRemove('xmasboss');
 }
-function bossEnd(a){
-    if (a._ended){ return; }
-    a._ended = true;
+// the battle picture: your troops against the shared Tyrant, whose health bar is the world's
+function worldArena(ev){
+    let b = bossState(ev.s);
+    let a = arenaGet('xmasboss');
+    if (b.sent <= 0){ if (a){ arenaRemove('xmasboss'); } return; }
+    let w = tyrantTier(world.total || 0);
+    if (!a || a.tier !== w.tier || a.sent !== b.sent){
+        a = arenaCreate('xmasboss', { theme: 'xmas', indestructible: true, terrain: arenaTerrain('xmas', 777, { n: 6 }) });
+        a.tier = w.tier; a.sent = b.sent;
+        arenaAddAllies(a, { n: b.sent, power: 1, hp: 1e9, rate: 1.3, range: 34, speed: 15, kind: 'soldier', immortal: true });
+        arenaAddEnemies(a, { n: 1, boss: true, kind: 'snowlord', label: loc('ex3_boss_name',[w.tier]), ai: 'ranged', range: 60, rate: 1.1, speed: 10,
+            hp: 1e15, power: 1, special: ['frost','volley','dash'], r: 8, spawn: 'right', color: '#1d4f8a', immortal: true });
+        arenaAddEnemies(a, { n: 4, kind: 'hound', ai: 'melee', speed: 24, rate: 1.4, hp: 1e15, power: 1, color: '#8fb8de', immortal: true });
+    }
+    let boss = a.units.find(u => u.boss);
+    if (boss){ boss.hp = boss.max * Math.max(0.01, 1 - (w.done + b.pending) / w.hp); }
+    a.title = loc('ex3_boss_title',[w.tier]);
+    a.sub = loc('ex3_wboss_sub',[b.sent.toLocaleString()]);
+}
+export function bossInfoText(){
     let ev = current();
-    let cleared = bossFight.tier - 1;
-    let back = bossFight.sent;
-    if (global.civic && global.civic.garrison){
-        global.civic.garrison.workers += back;
-        global.civic.garrison.wounded = Math.min(global.civic.garrison.workers, (global.civic.garrison.wounded || 0) + Math.min(back, bossFight.ko));
-    }
-    bossFight.sent = 0;
-    let msg = loc('ex3_boss_result',[cleared]);
-    if (ev){
-        let s = ev.s;
-        let reward = 0;
-        if (cleared > s.boss.best){ reward += (cleared - s.boss.best) * 40; s.boss.best = cleared; }
-        let day = ev.now.toISOString().slice(0, 10);
-        if (s.boss.paid !== day){ s.boss.paid = day; reward += 15; }
-        if (reward > 0){ s.canes += reward; s.earned += reward; msg += ' ' + loc('ex3_canes_won',[reward]); }
-        s.boss_best = Math.max(s.boss_best, cleared);
-    }
-    arenaBanner(a, msg, 4);
-    messageQueue(msg,'success',false,['events']);
-    setTimeout(function(){ arenaRemove('xmasboss'); }, 4000);
+    if (!ev){ return ''; }
+    let b = bossState(ev.s);
+    if (world.err){ return loc('ex3_wboss_offline'); }
+    if (world.total === null){ return loc('ex3_wboss_loading'); }
+    let w = tyrantTier(world.total);
+    let left = Math.max(0, w.hp - w.done - b.pending);
+    return loc('ex3_wboss_info',[w.tier, fmtBig(left), fmtBig(w.hp), Math.max(0, (1 - left / w.hp) * 100).toFixed(2), b.sent.toLocaleString(), fmtBig(b.dealt + b.pending), fmtBig(b.sent * soldierPower())]);
+}
+function fmtBig(v){
+    if (v < 1e4){ return Math.floor(v).toLocaleString(); }
+    let u = ['K','M','B','T','Qa','Qi'], i = -1;
+    while (v >= 1000 && i < u.length - 1){ v /= 1000; i++; }
+    return `${v.toFixed(2)}${u[i]}`;
 }
 
 // ------------------------------------------------------------------ snowball fight (capture every snow fort)
@@ -461,8 +539,14 @@ export function drawEventTab(){
             <div class="has-text-advanced">${loc('ex3_boss_desc')}</div>
             <div class="ex-boss-arena" v-pre style="margin:.3rem 0"></div>
             <div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">
-                <button class="button is-small is-danger" :disabled="fighting('xmasboss')" @click="boss()">${loc('ex3_boss_fight')}</button>
-                <span class="has-text-advanced">{{ bossInfo() }}</span>
+                <span>${loc('ex3_free_soldiers')} {{ free() }}</span>
+                <input class="input is-small" type="number" min="1" style="width:7rem" v-model.number="send">
+                <button class="button is-small is-danger" @click="boss(send)">${loc('ex3_wboss_send')}</button>
+                <button class="button is-small is-danger is-outlined" @click="boss(1e15)">${loc('ex3_wboss_send_all')}</button>
+                <button class="button is-small" @click="recall()">${loc('ex3_wboss_recall')}</button>
+            </div>
+            <div class="has-text-advanced">{{ bossInfo() }}</div>
+            <div>
             </div>
             <h3 class="has-text-warning" style="margin-top:.8rem">${loc('ex3_snow_head')}</h3>
             <div class="has-text-advanced">${loc('ex3_snow_desc')}</div>
@@ -494,7 +578,7 @@ export function drawEventTab(){
     let tick = { n: 0 };
     vBind({
         el: '#exEvent',
-        data: { s: state(), t: tick },
+        data: { s: state(), t: tick, send: 100 },
         methods: {
             fmt(v){ return Math.floor(v || 0).toLocaleString(); },
             mode(){
@@ -534,8 +618,10 @@ export function drawEventTab(){
                 });
             },
             fighting(id){ this.t.n; return !!arenaGet(id); },
-            boss(){ if (!bossStart()){ messageQueue(loc('ex3_need_soldiers',[1]),'warning',false,['events']); } this.t.n++; },
-            bossInfo(){ this.t.n; return loc('ex3_boss_info',[this.s.boss ? this.s.boss.best : 0]); },
+            boss(n){ if (!bossDeploy(n || 0)){ messageQueue(loc(world.err || world.total === null ? 'ex3_wboss_offline' : 'ex3_need_soldiers',[1]),'warning',false,['events']); } this.t.n++; },
+            recall(){ bossRecall(); this.t.n++; },
+            free(){ this.t.n; return exFreeSoldiers().toLocaleString(); },
+            bossInfo(){ this.t.n; return bossInfoText(); },
             snow(d){ if (!snowStart(d)){ messageQueue(loc('ex3_need_soldiers',[5]),'warning',false,['events']); } this.t.n++; },
             snowLabel(d){
                 this.t.n;
