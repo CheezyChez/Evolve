@@ -21,7 +21,9 @@ export const exScenarios = {
     abyssal_path:  { unlock(a){ return a['corrupted']; }, done: 'abyssal', req: 15000, path: true },
     pilgrim_path:  { unlock(a){ return global.stats['apotheosis'] > 0 || global.stats['extinction'] > 0; }, done: 'transcend', req: 20000, path: true },
     // Expansion 3.0 skill challenge: Land Limit rules with no demolition, half storage, and no prestige bonuses
-    rationed:      { unlock(a){ return a['land_limit']; }, done: 'bioseed', req: 1000 }
+    rationed:      { unlock(a){ return a['land_limit']; }, done: 'bioseed', req: 1000 },
+    // One Government: the first government you pick is yours for the whole run (a reward for each government you finish it with)
+    one_gov:       { unlock(a){ return (global.stats.reset || 0) >= 3; }, done: 'bioseed', req: 500 }
 };
 export const exScenarioList = Object.keys(exScenarios);
 
@@ -129,7 +131,8 @@ export const exPerkData = {
     abyssal_path:     { v: 3, t: 'army' },
     pilgrim_path:     { v: 3, t: 'growth' },
     tower_conqueror:  { v: 3, t: 'army' },
-    rationed:         { v: 3, t: 'storage' }
+    rationed:         { v: 3, t: 'storage' },
+    one_gov:          { v: 2, t: 'tax' }
 };
 
 // ---------------------------------------------------------------- buildings (Hell Abyss, Celestial Gardens, Oblivion)
@@ -184,7 +187,7 @@ function aStats(){
         if (l >= 10){ divine++; }
     });
     ['barren_soil','red_tape','gloom_age','cramped','gauntlet','land_limit','dark_ages','doomsday','total_collapse','hell_siege','eden_gate',
-     'plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path','rationed'].forEach(function(a){
+     'plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path','rationed','one_gov'].forEach(function(a){
         if (achieve[a] && achieve[a].l > 0){ exp++; }
     });
     return { stars, divine, exp };
@@ -297,6 +300,7 @@ const scenarioArt = {
     rationed: '<rect width="64" height="64" rx="10" fill="#0d1526"/><circle cx="12" cy="12" r="1.3" fill="#fff"/><circle cx="52" cy="18" r="1" fill="#fff"/><circle cx="44" cy="8" r="1.2" fill="#fff"/><path d="M32 8 l7 16 -7 -4 -7 4z" fill="#d9dee3"/><rect x="29" y="20" width="6" height="14" fill="#b0bec5"/><path d="M32 34 l-4 8 h8z" fill="#ff7043"/><rect x="12" y="44" width="40" height="12" rx="2" fill="#5d4037"/><path d="M12 50 H52 M24 44 V56 M40 44 V56" stroke="#3e2723" stroke-width="1.5"/><text x="32" y="53" fill="#ffd54f" font-size="7" text-anchor="middle" font-family="sans-serif">1/2</text>',
     last_light: '<rect width="64" height="64" rx="10" fill="#120d08"/><circle cx="32" cy="22" r="14" fill="#ffb347" opacity=".18"/><path d="M32 8c5 7 7 11 7 15a7 7 0 0 1-14 0c0-4 2-8 7-15z" fill="#ffcf5c"/><path d="M32 15c2 4 3 6 3 8a3 3 0 0 1-6 0c0-2 1-4 3-8z" fill="#fff4c2"/><rect x="26" y="30" width="12" height="24" rx="2" fill="#efe6d2"/><path d="M20 56h24" stroke="#8a7a5c" stroke-width="3" stroke-linecap="round"/>'
 };
+scenarioArt.one_gov = '<rect width="64" height="64" rx="10" fill="#3a1f0f"/><path d="M32 8 L52 20 H12z" fill="#d4af37"/><rect x="14" y="22" width="36" height="4" fill="#d4af37"/><g fill="#e8e2d0"><rect x="16" y="28" width="5" height="18"/><rect x="26" y="28" width="5" height="18"/><rect x="35" y="28" width="5" height="18"/><rect x="44" y="28" width="5" height="18"/></g><rect x="12" y="46" width="40" height="5" fill="#d4af37"/><circle cx="32" cy="57" r="4" fill="#c0392b"/><path d="M30 57h4M32 55v4" stroke="#fff" stroke-width="1"/>';
 export function exScenarioArt(s, size){
     size = size || 56;
     return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true" style="vertical-align:middle;border-radius:10px">${scenarioArt[s] || ''}</svg>`;

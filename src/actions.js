@@ -5439,7 +5439,7 @@ Object.keys(challengeList).forEach(challenge => actions.evolution[challenge] = {
                     delete global.race['nerfed'];
                     delete global.race['badgenes'];
                 }
-                ['junker','cataclysm','banana','truepath','lone_survivor','fasting','warlord','plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path','rationed'].forEach(function(s){
+                ['junker','cataclysm','banana','truepath','lone_survivor','fasting','warlord','plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path','rationed','one_gov'].forEach(function(s){
                     delete global.race[s];
                     $(`#evolution-${s}`).removeClass('hl');
                 });
@@ -5503,6 +5503,7 @@ const advancedChallengeList = {
     'abyssal_path': {t: 's', e: 'abyssal_path' },
     'pilgrim_path': {t: 's', e: 'pilgrim_path' },
     'rationed': {t: 's', e: 'rationed' },
+    'one_gov': {t: 's', e: 'one_gov' },
 };
 Object.keys(advancedChallengeList).forEach(challenge => actions.evolution[challenge] = {
     id: `evolution-${challenge}`,
@@ -5952,7 +5953,7 @@ function setScenario(scenario){
         });
     }
     else {
-        ['junker','cataclysm','banana','truepath','lone_survivor','fasting','warlord','plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path','rationed'].forEach(function(s){
+        ['junker','cataclysm','banana','truepath','lone_survivor','fasting','warlord','plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path','rationed','one_gov'].forEach(function(s){
             delete global.race[s];
             $(`#evolution-${s}`).removeClass('hl');
         });

@@ -4101,7 +4101,7 @@ export const expPrestigeReq = {
     plague: exScenarios.plague.req, endless_night: exScenarios.endless_night.req,
     iron_rule: exScenarios.iron_rule.req, last_light: exScenarios.last_light.req,
     abyssal_path: exScenarios.abyssal_path.req, pilgrim_path: exScenarios.pilgrim_path.req,
-    rationed: exScenarios.rationed.req
+    rationed: exScenarios.rationed.req, one_gov: exScenarios.one_gov.req
 };
 export function expPrestige(){
     return Math.floor((global.prestige.Plasmid ? global.prestige.Plasmid.count : 0) + (global.prestige.AntiPlasmid ? global.prestige.AntiPlasmid.count : 0));

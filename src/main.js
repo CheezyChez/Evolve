@@ -716,7 +716,7 @@ popover('topBarPlanet',
             if (global.race['gravity_well']){
                 challenges = challenges + `<div>${loc('evo_challenge_gravity_well_desc')}</div>`;
             }
-            ['barren_soil','red_tape','gloom_age','cramped','land_limit','dark_ages','doomsday','total_collapse','hell_siege','eden_gate','plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path','rationed'].forEach(function(c){
+            ['barren_soil','red_tape','gloom_age','cramped','land_limit','dark_ages','doomsday','total_collapse','hell_siege','eden_gate','plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path','rationed','one_gov'].forEach(function(c){
                 if (global.race[c]){
                     let extra = c === 'doomsday' ? ` ${loc('evo_challenge_doomsday_left',[Math.max(0, 2000 - global.stats.days)])}` : '';
                     challenges = challenges + `<div>${loc(`evo_challenge_${c}_desc`)} ${loc(`evo_challenge_${c}_conditions`)}${extra}</div>`;

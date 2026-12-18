@@ -424,11 +424,17 @@ function government(govern){
                 return loc(`govern_${type}`) + v2;
             },
             set(g){
+                if (global.race['one_gov'] && g !== 'anarchy'){ return loc('evo_challenge_one_gov_short'); }
                 return g === 'anarchy' ? loc('civics_set_gov') : loc('civics_revolution');
             }
         },
         methods: {
             trigModal(){
+                // One Government scenario: once a government is chosen it can't be changed this run
+                if (global.race['one_gov'] && global.civic.govern.type !== 'anarchy'){
+                    messageQueue(loc('evo_challenge_one_gov_locked'),'warning',false,['progress']);
+                    return;
+                }
                 this.$buefy.modal.open({
                     parent: this,
                     component: modal

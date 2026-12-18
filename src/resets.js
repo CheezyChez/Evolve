@@ -1549,8 +1549,20 @@ function expansionChallengeCheck(type){
         iron_rule: type === 'descension',
         last_light: type === 'extinction',
         abyssal_path: type === 'abyssal',
-        pilgrim_path: type === 'transcend'
+        pilgrim_path: type === 'transcend',
+        one_gov: tier >= 2
     };
+    // One Government: a reward the first time you finish it with each government
+    if (global.race['one_gov'] && tier >= 2 && global.civic.govern && global.civic.govern.type !== 'anarchy'){
+        if (!global.stats['ex3'] || typeof global.stats.ex3 !== 'object'){ global.stats['ex3'] = {}; }
+        let og = global.stats.ex3.one_gov_done || (global.stats.ex3.one_gov_done = {});
+        let g = global.civic.govern.type;
+        if (!og[g]){
+            og[g] = 1;
+            global.stats.ex3.sigils = (global.stats.ex3.sigils || 0) + 30;
+            global.stats.ex3.relics = (global.stats.ex3.relics || 0) + 2;
+        }
+    }
     Object.keys(done).forEach(function(c){
         if (global.race[c] && done[c]){
             unlockAchieve(c);

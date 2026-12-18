@@ -3,6 +3,13 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.18`,
+        date: `12/17/2026`,
+        changes: [
+            `New scenario: One Government (unlocks after 3 resets). The first government you choose can never be changed for the whole run. Complete it with a Bioseed or any bigger reset. The first time you complete it with each government you get 30 Sigils and 2 Pharaoh Relics. Its achievement, Loyalist, gives +2% taxes per star.`
+        ]
+    },
+    {
         version: `3.0.17`,
         date: `12/17/2026`,
         changes: [

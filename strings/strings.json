@@ -12956,5 +12956,14 @@
   "govern_v3_perk_tax": "III perk: +%0% tax income.",
   "govern_v3_perk_food": "III perk: +%0% food production.",
   "govern_v3_perk_know": "III perk: -%0% Knowledge costs.",
-  "govern_v3_perk_growth": "III perk: +%0% population growth."
+  "govern_v3_perk_growth": "III perk: +%0% population growth.",
+  "evo_challenge_one_gov": "One Government",
+  "evo_challenge_one_gov_desc": "One Government: the first government you choose is yours for the whole run.",
+  "evo_challenge_one_gov_effect": "A loyalty challenge. The first government you pick (after Anarchy) can never be changed for the rest of the run, so choose with care. Like every scenario it switches on No Plasmids. Complete it with a Bioseed reset or any bigger reset. The first time you complete it with each government you get 30 Sigils and 2 Pharaoh Relics, so try it with every one.",
+  "evo_challenge_one_gov_conditions": "Bioseed (or any bigger reset) to complete the scenario. First completion with each government: +30 Sigils and +2 Pharaoh Relics.",
+  "evo_challenge_one_gov_locked": "One Government: your government is set for this whole run.",
+  "evo_challenge_one_gov_short": "Locked (One Government)",
+  "achieve_one_gov_name": "Loyalist",
+  "achieve_one_gov_desc": "Completed a Bioseed (or bigger) reset in the One Government scenario.",
+  "achieve_one_gov_flair": "Till the stars burn out"
 }
