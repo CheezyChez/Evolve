@@ -3,6 +3,13 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.8`,
+        date: `12/17/2026`,
+        changes: [
+            `Eclipse Temple buildings (this run, bought with resources, each 25% more than the last): Sun Forge (+5% Golem power), Stone Shrine (+10% Eclipse Stones per floor), Golem Workshop (golems cost 3% less, up to 15) and Desert Market (+1% taxes, up to 20).`
+        ]
+    },
+    {
         version: `3.0.7`,
         date: `12/17/2026`,
         changes: [

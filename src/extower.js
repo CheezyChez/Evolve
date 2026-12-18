@@ -369,7 +369,8 @@ export function golemPrice(i){
     let st = eclipseState();
     let n = st.golems + (i || 0);
     let c = {};
-    Object.keys(golemCost).forEach(r => c[r] = Math.round(golemCost[r] * (1.12 ** n)));
+    let cheap = 1 - Math.min(45, eclipseBonus('golem_cheap')) / 100;
+    Object.keys(golemCost).forEach(r => c[r] = Math.round(golemCost[r] * (1.12 ** n) * cheap));
     return c;
 }
 export function golemBuy(n){
@@ -414,12 +415,44 @@ export function eclipseUpBuy(k){
     if (a){ a.units.forEach(function(u){ if (u.side === 'ally'){ let g = golemStats(); u.power = g.power; u.rate = g.rate; } }); }
     return true;
 }
+// Temple buildings (this run): bought with run resources, each one costs 25% more than the last
+export const eclipseBlds = {
+    eb_forge:    { kind: 'golem_run', val: 5, cost: { Money: 5e7, Adamantite: 300000 } },
+    eb_shrine:   { kind: 'stones', val: 10, cost: { Money: 4e7, Infernite: 20000 } },
+    eb_workshop: { kind: 'golem_cheap', val: 3, max: 15, cost: { Money: 6e7, Orichalcum: 200000 } },
+    eb_market:   { kind: 'tax', val: 1, max: 20, cost: { Money: 8e7, Bolognium: 100000 } }
+};
+export function eclipseBldCost(k){
+    let st = eclipseState(); let c = {};
+    Object.keys(eclipseBlds[k].cost).forEach(r => c[r] = Math.round(eclipseBlds[k].cost[r] * (1.25 ** ((st.bld || {})[k] || 0))));
+    return c;
+}
+export function eclipseBldCan(k){
+    let st = eclipseState(), b = eclipseBlds[k];
+    if (b.max && ((st.bld || {})[k] || 0) >= b.max){ return false; }
+    let c = eclipseBldCost(k);
+    return Object.keys(c).every(r => global.resource[r] && global.resource[r].amount >= c[r]);
+}
+export function eclipseBldBuy(k){
+    if (!eclipseBldCan(k)){ return false; }
+    let st = eclipseState(), c = eclipseBldCost(k);
+    Object.keys(c).forEach(r => global.resource[r].amount -= c[r]);
+    if (!st.bld || typeof st.bld !== 'object'){ st.bld = {}; }
+    st.bld[k] = (st.bld[k] || 0) + 1;
+    eclLog(loc('ex3_ecl_log_up',[loc(`ex3_${k}`), st.bld[k]]));
+    let a = arenaGet('eclipse');
+    if (a){ a.units.forEach(function(u){ if (u.side === 'ally'){ let g = golemStats(); u.power = g.power; } }); }
+    return true;
+}
 export function eclipseBonus(kind){
     if (!global.portal || !global.portal['ex_eclipse']){ return 0; }
     let st = global.portal.ex_eclipse;
     let total = 0;
     Object.keys(eclipseUps).forEach(function(k){
         if (eclipseUps[k].kind === kind){ total += (st.up[k] || 0) * eclipseUps[k].val; }
+    });
+    Object.keys(eclipseBlds).forEach(function(k){
+        if (eclipseBlds[k].kind === kind){ total += ((st.bld || {})[k] || 0) * eclipseBlds[k].val; }
     });
     return total;
 }
@@ -456,7 +489,7 @@ function eclipseStep(a, dt){
     if (a.pause > 0){ return; }
     if (arenaAlive(a, 'enemy') === 0){
         st.floor++;
-        let gain = 1 + Math.floor(st.floor / 10);
+        let gain = Math.round((1 + Math.floor(st.floor / 10)) * (1 + eclipseBonus('stones') / 100));
         st.stones += gain;
         let s = ex3();
         s.eclipse_best = Math.max(s.eclipse_best, st.floor);
@@ -768,6 +801,14 @@ export function drawEclipseTab(){
             <div v-if="!feed().length" class="has-text-advanced">${loc('ex3_ecl_log_empty')}</div>
             <div v-for="(l, i) in feed()" :key="i" :class="i === 0 ? 'has-text-success' : 'has-text-advanced'">{{ l.text }}</div>
         </div>
+        <h3 class="has-text-warning" style="margin-top:.6rem">${loc('ex3_eb_head')}</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.4rem">
+            <div v-for="b in blds()" :key="b.k" :class="['ex-card', b.maxed ? 'ex-maxed' : (b.can ? 'ex-can' : 'ex-cant')]" style="border:1px solid rgba(200,170,90,.5);border-radius:6px;padding:.3rem .5rem">
+                <div class="has-text-warning">{{ b.name }} <span class="has-text-advanced">{{ b.lvl }}</span></div>
+                <div>{{ b.desc }}</div>
+                <button class="button is-small" style="white-space:normal;height:auto" :disabled="!b.can" @click="bld(b.k)">{{ b.cost }}</button>
+            </div>
+        </div>
         <h3 class="has-text-warning" style="margin-top:.6rem">${loc('ex3_eclipse_ups')}</h3>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.4rem">
             <div v-for="u in ups()" :key="u.k" :class="['ex-card', u.maxed ? 'ex-maxed' : (u.can ? 'ex-can' : 'ex-cant')]" style="border:1px solid rgba(200,170,90,.5);border-radius:6px;padding:.3rem .5rem">
@@ -801,7 +842,17 @@ export function drawEclipseTab(){
                         cost: maxed ? loc('ex3_maxed') : loc('ex3_buy',[`${eclipseUpCost(k)} ${loc('ex3_cur_stones')}`]) };
                 });
             },
-            up(k){ eclipseUpBuy(k); this.t.n++; }
+            up(k){ eclipseUpBuy(k); this.t.n++; },
+            bld(k){ eclipseBldBuy(k); this.t.n++; },
+            blds(){
+                this.t.n;
+                return Object.keys(eclipseBlds).map(function(k){
+                    let b = eclipseBlds[k], n = (st.bld || {})[k] || 0, maxed = b.max && n >= b.max, c = eclipseBldCost(k);
+                    return { k: k, name: loc(`ex3_${k}`), lvl: b.max ? loc('ex3_lvl_max',[n, b.max]) : loc('ex3_lvl',[n]), desc: loc(`ex3_${k}_desc`,[b.val]),
+                        can: !maxed && eclipseBldCan(k), maxed: !!maxed,
+                        cost: maxed ? loc('ex3_maxed') : loc('ex3_buy',[Object.keys(c).map(r => `${fmt(c[r])} ${global.resource[r] ? global.resource[r].name : r}`).join(', ')]) };
+                });
+            }
         }
     });
     arenaMount('eclipse', $(`#${id} .ex-arena-wrap`)[0], { theme: 'eclipse', idle: loc('ex3_eclipse_idle') });

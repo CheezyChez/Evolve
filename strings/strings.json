@@ -12907,5 +12907,14 @@
   "ex3_wboss_daily": "You joined today's fight against the Frost Tyrant!",
   "ex3_wboss_share": "You have dealt %0% of this Frost Tyrant tier yourself!",
   "ex3_wboss_fell": "The world defeated the Frost Tyrant (tier %0)!",
-  "ex3_need_more": "Need more: %0"
+  "ex3_need_more": "Need more: %0",
+  "ex3_eb_head": "Temple buildings (this run)",
+  "ex3_eb_forge": "Sun Forge",
+  "ex3_eb_forge_desc": "+%0% Golem power",
+  "ex3_eb_shrine": "Stone Shrine",
+  "ex3_eb_shrine_desc": "+%0% Eclipse Stones from each floor",
+  "ex3_eb_workshop": "Golem Workshop",
+  "ex3_eb_workshop_desc": "Golems cost %0% less",
+  "ex3_eb_market": "Desert Market",
+  "ex3_eb_market_desc": "+%0% taxes"
 }
