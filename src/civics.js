@@ -87,6 +87,8 @@ export function defineGarrison(){
     
     buildGarrison(garrison,true);
     defineMad();
+    // Expansion 3.0: the Expeditions map (exexped.js)
+    if (exHooks.drawExped){ exHooks.drawExped(); }
 }
 
 export function commisionGarrison(){

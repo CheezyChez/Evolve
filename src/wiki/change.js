@@ -3,6 +3,13 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.19`,
+        date: `12/17/2026`,
+        changes: [
+            `Expeditions (Military tab): a world map where you send spare soldiers on real-time trips (5 minutes to 8 hours) to 7 places that open up as you progress: Forgotten Ruins, Overgrown Jungle, Dragon Peaks, Sunken City, Star Wreck, Hell Rift and Edge of Eden. They bring back a share of your storage in resources, and the far places also bring Eclipse Shards and sometimes a Pharaoh Relic. Up to 3 trips at once, and you can call a trip back early.`
+        ]
+    },
+    {
         version: `3.0.18`,
         date: `12/17/2026`,
         changes: [
