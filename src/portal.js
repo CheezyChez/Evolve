@@ -22,8 +22,12 @@ import { exBuildingEffect, exBanner } from './expansion2.js';
 import { exProjection } from './edenic.js';
 import { abyssalReset } from './resets.js';
 import { exModePanel, battleHooks, spireScene } from './exbattle.js';
+import { towerPanel, spireMap } from './extower.js';
+import { towerHooks } from './expansion2.js';
 battleHooks.unlockAchieve = function(a){ unlockAchieve(a); };
 battleHooks.renderFortress = function(){ renderFortress(); };
+towerHooks.unlockAchieve = function(a){ unlockAchieve(a); };
+towerHooks.render = function(){ renderFortress(); };
 
 // Expansion: a simple Hell building that gives a passive bonus (see exBuildings in expansion2.js)
 function exP(key, reqs, costs){
@@ -3065,7 +3069,7 @@ const fortressModules = {
             support: 'purifier',
             prop(){
                 let desc = ` - <span class="has-text-advanced">${loc('portal_spire_supply')}:</span> <span class="has-text-caution">{{ supply | filter }} / {{ sup_max | filter }}</span>`;
-                return desc + ` (<span class="has-text-success">+{{ diff | filter(2) }}/s</span>)` + (global.portal['spire'] ? spireScene() : '');
+                return desc + ` (<span class="has-text-success">+{{ diff | filter(2) }}/s</span>)` + (global.portal['spire'] ? spireMap() : '');
             },
             filter(v,fix){
                 let val = fix ? +(v).toFixed(fix) : Math.floor(v);
@@ -3664,11 +3668,6 @@ const fortressModules = {
             desc(){ return loc('ex_abyss_desc'); },
             prop(){ return exBanner('abyss'); }
         },
-        brimstone_forge: exP('brimstone_forge', { abyss: 1 }, { Money: 150000000, Infernite: 25000, Adamantite: 400000 }),
-        soul_archive: exP('soul_archive', { abyss: 1 }, { Money: 200000000, Stanene: 600000, Graphene: 500000 }),
-        infernal_vault: exP('infernal_vault', { abyss: 1 }, { Money: 120000000, Iridium: 800000, Nano_Tube: 300000 }),
-        demon_granary: exP('demon_granary', { abyss: 2 }, { Money: 250000000, Infernite: 40000, Graphene: 900000 }),
-        torment_exchange: exP('torment_exchange', { abyss: 2 }, { Money: 300000000, Adamantite: 1200000, Iridium: 1500000 }),
         abyssal_throne: {
             id: 'portal-abyssal_throne',
             title(){ return loc('ex_abyssal_throne_title'); },
@@ -3739,7 +3738,7 @@ const fortressModules = {
             name(){ return loc('ex_tower_name'); },
             desc(){ return loc('ex_tower_desc'); },
             prop(){
-                return `${exBanner('tower')}${exModePanel('tower')}`;
+                return `${exBanner('tower')}${towerPanel()}`;
             }
         },
         tower_summit: {
@@ -3747,7 +3746,8 @@ const fortressModules = {
             title(){ return loc('ex_tower_summit_title'); },
             desc(){ return `<div>${loc('ex_tower_summit_title')}</div><div class="has-text-special">${loc('ex_tower_summit_desc')}</div>`; },
             reqs: { hell_tower: 2 },
-            condition(){ return !(global.portal['tower_summit'] && global.portal.tower_summit.count >= 1); },
+            // Expansion 3.0: the Tower only gives prestige rewards now, so the Summit building is gone
+            condition(){ return false; },
             queue_complete(){ return global.portal['tower_summit'] && global.portal.tower_summit.count >= 1 ? 0 : 1; },
             cost: {
                 Money(){ return 5000000000; },
@@ -4215,7 +4215,9 @@ export function buildFortress(parent,full){
                 return fortressData('hireLabel');
             },
             observation(){
-                global.settings.civTabs = $(`#mainTabs > nav ul li`).length - 1;
+                // Expansion 3.0 fix: the Hell Observation tab is tab 8. The original used "the last tab", which breaks
+                // whenever another tab comes after it (and when hidden tabs aren't counted).
+                global.settings.civTabs = 8;
                 if (!global.settings.tabLoad){
                     drawHellObservations();
                 }
@@ -6417,58 +6419,58 @@ export function mechCost(size,infernal,standardize){
         case 'small':
             {
                 let baseCost = global.blood['prepared'] && global.blood.prepared >= 2 ? 50000 : 75000;
-                cost = infernal ? baseCost * 2.5 : baseCost;
-                soul = infernal ? 20 : 1;
+                cost = infernal ? baseCost * 1.6 : baseCost;
+                soul = infernal ? 10 : 1;
             }
             break;
         case 'medium':
             {
-                cost = infernal ? 450000 : 180000;
-                soul = infernal ? 100 : 4;
+                cost = infernal ? 290000 : 180000;
+                soul = infernal ? 50 : 4;
             }
             break;
         case 'large':
             {
-                cost = infernal ? 925000 : 375000;
-                soul = infernal ? 500 : 20;
+                cost = infernal ? 600000 : 375000;
+                soul = infernal ? 250 : 20;
             }
             break;
         case 'titan':
             {
-                cost = infernal ? 1500000 : 750000;
-                soul = infernal ? 1500 : 75;
+                cost = infernal ? 1100000 : 750000;
+                soul = infernal ? 750 : 75;
             }
             break;
         case 'collector':
             {
                 let baseCost = global.blood['prepared'] && global.blood.prepared >= 2 ? 8000 : 10000;
-                cost = infernal ? baseCost * 2.5 : baseCost;
+                cost = infernal ? baseCost * 1.6 : baseCost;
                 soul = 1;
             }
             break;
         case 'minion':
             {
                 let baseCost = global.blood['prepared'] && global.blood.prepared >= 2 ? 30000 : 50000;
-                cost = infernal ? baseCost * 2.5 : baseCost;
+                cost = infernal ? baseCost * 1.6 : baseCost;
                 soul = infernal ? 10 : 1;
             }
             break;
         case 'fiend':
             {
-                cost = infernal ? 300000 : 125000;
-                soul = infernal ? 40 : 4;
+                cost = infernal ? 200000 : 125000;
+                soul = infernal ? 20 : 4;
             }
             break;
         case 'cyberdemon':
             {
-                cost = infernal ? 625000 : 250000;
-                soul = infernal ? 120 : 12;
+                cost = infernal ? 400000 : 250000;
+                soul = infernal ? 60 : 12;
             }
             break;
         case 'archfiend':
             {
-                cost = infernal ? 1200000 : 600000;
-                soul = infernal ? 250 : 25;
+                cost = infernal ? 800000 : 600000;
+                soul = infernal ? 125 : 25;
             }
             break;
     }

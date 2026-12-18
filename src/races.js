@@ -4994,6 +4994,22 @@ export const traits = {
     }
 };
 
+// Expansion 3.0: tier 5 traits (superusers only). Tier 5 goes one step past tier 4 by the same amount tier 3 -> 4 changed.
+Object.keys(traits).forEach(function(key){
+    let t = traits[key];
+    if (typeof t.vars !== 'function'){ return; }
+    let orig = t.vars;
+    t.vars = function(r){
+        let rank = r || (global.race && global.race[key] ? traitRank(key) : 0) || 1;
+        if (rank === 5){
+            let a = orig(4), b = orig(3);
+            if (!Array.isArray(a) || !Array.isArray(b)){ return a; }
+            return a.map(function(v, i){ return typeof v === 'number' && typeof b[i] === 'number' ? +(v + (v - b[i])).toFixed(4) : v; });
+        }
+        return orig(r);
+    };
+});
+
 export const races = {
     protoplasm: {
         name: loc('race_protoplasm'),
@@ -6232,6 +6248,258 @@ export const races = {
         },
         fanaticism: 'empowered',
         basic(){ return false; }
+    },
+    // Expansion 3.0 species
+    golemite: {
+        name: loc('race_golemite'),
+        desc: loc('race_golemite_desc'),
+        type: 'giant',
+        home: loc('race_golemite_home'),
+        entity: loc('race_golemite_entity'),
+        traits: {
+            tough: 1,
+            slow: 1
+        },
+        solar: {
+            red: loc('race_golemite_solar_red'),
+            hell: loc('race_golemite_solar_hell'),
+            gas: loc('race_golemite_solar_gas'),
+            gas_moon: loc('race_golemite_solar_gas_moon'),
+            dwarf: loc('race_golemite_solar_dwarf'),
+        },
+        fanaticism: 'tough',
+        basic(){ return true; }
+    },
+    // Expansion 3.0 species
+    strix: {
+        name: loc('race_strix'),
+        desc: loc('race_strix_desc'),
+        type: 'avian',
+        home: loc('race_strix_home'),
+        entity: loc('race_strix_entity'),
+        traits: {
+            studious: 1,
+            frail: 1
+        },
+        solar: {
+            red: loc('race_strix_solar_red'),
+            hell: loc('race_strix_solar_hell'),
+            gas: loc('race_strix_solar_gas'),
+            gas_moon: loc('race_strix_solar_gas_moon'),
+            dwarf: loc('race_strix_solar_dwarf'),
+        },
+        fanaticism: 'studious',
+        basic(){ return true; }
+    },
+    // Expansion 3.0 species
+    musteli: {
+        name: loc('race_musteli'),
+        desc: loc('race_musteli_desc'),
+        type: 'carnivore',
+        home: loc('race_musteli_home'),
+        entity: loc('race_musteli_entity'),
+        traits: {
+            hyper: 1,
+            skittish: 1
+        },
+        solar: {
+            red: loc('race_musteli_solar_red'),
+            hell: loc('race_musteli_solar_hell'),
+            gas: loc('race_musteli_solar_gas'),
+            gas_moon: loc('race_musteli_solar_gas_moon'),
+            dwarf: loc('race_musteli_solar_dwarf'),
+        },
+        fanaticism: 'hyper',
+        basic(){ return true; }
+    },
+    // Expansion 3.0 species
+    ovine: {
+        name: loc('race_ovine'),
+        desc: loc('race_ovine_desc'),
+        type: 'herbivore',
+        home: loc('race_ovine_home'),
+        entity: loc('race_ovine_entity'),
+        traits: {
+            calm: 1,
+            pack_mentality: 1
+        },
+        solar: {
+            red: loc('race_ovine_solar_red'),
+            hell: loc('race_ovine_solar_hell'),
+            gas: loc('race_ovine_solar_gas'),
+            gas_moon: loc('race_ovine_solar_gas_moon'),
+            dwarf: loc('race_ovine_solar_dwarf'),
+        },
+        fanaticism: 'calm',
+        basic(){ return true; }
+    },
+    // Expansion 3.0 species
+    froglin: {
+        name: loc('race_froglin'),
+        desc: loc('race_froglin_desc'),
+        type: 'small',
+        home: loc('race_froglin_home'),
+        entity: loc('race_froglin_entity'),
+        traits: {
+            toxic: 1,
+            puny: 1
+        },
+        solar: {
+            red: loc('race_froglin_solar_red'),
+            hell: loc('race_froglin_solar_hell'),
+            gas: loc('race_froglin_solar_gas'),
+            gas_moon: loc('race_froglin_solar_gas_moon'),
+            dwarf: loc('race_froglin_solar_dwarf'),
+        },
+        fanaticism: 'toxic',
+        basic(){ return true; }
+    },
+    // Expansion 3.0 species
+    beetleborn: {
+        name: loc('race_beetleborn'),
+        desc: loc('race_beetleborn_desc'),
+        type: 'insectoid',
+        home: loc('race_beetleborn_home'),
+        entity: loc('race_beetleborn_entity'),
+        traits: {
+            armored: 1,
+            slow: 1
+        },
+        solar: {
+            red: loc('race_beetleborn_solar_red'),
+            hell: loc('race_beetleborn_solar_hell'),
+            gas: loc('race_beetleborn_solar_gas'),
+            gas_moon: loc('race_beetleborn_solar_gas_moon'),
+            dwarf: loc('race_beetleborn_solar_dwarf'),
+        },
+        fanaticism: 'armored',
+        basic(){ return true; }
+    },
+    // Expansion 3.0 species
+    mycelid: {
+        name: loc('race_mycelid'),
+        desc: loc('race_mycelid_desc'),
+        type: 'fungi',
+        home: loc('race_mycelid_home'),
+        entity: loc('race_mycelid_entity'),
+        traits: {
+            resourceful: 1,
+            dumb: 1
+        },
+        solar: {
+            red: loc('race_mycelid_solar_red'),
+            hell: loc('race_mycelid_solar_hell'),
+            gas: loc('race_mycelid_solar_gas'),
+            gas_moon: loc('race_mycelid_solar_gas_moon'),
+            dwarf: loc('race_mycelid_solar_dwarf'),
+        },
+        fanaticism: 'resourceful',
+        basic(){ return true; }
+    },
+    // Expansion 3.0 species
+    thornkin: {
+        name: loc('race_thornkin'),
+        desc: loc('race_thornkin_desc'),
+        type: 'plant',
+        home: loc('race_thornkin_home'),
+        entity: loc('race_thornkin_entity'),
+        traits: {
+            claws: 1,
+            pessimistic: 1
+        },
+        solar: {
+            red: loc('race_thornkin_solar_red'),
+            hell: loc('race_thornkin_solar_hell'),
+            gas: loc('race_thornkin_solar_gas'),
+            gas_moon: loc('race_thornkin_solar_gas_moon'),
+            dwarf: loc('race_thornkin_solar_dwarf'),
+        },
+        fanaticism: 'claws',
+        basic(){ return true; }
+    },
+    // Expansion 3.0 species
+    krakenite: {
+        name: loc('race_krakenite'),
+        desc: loc('race_krakenite_desc'),
+        type: 'aquatic',
+        home: loc('race_krakenite_home'),
+        entity: loc('race_krakenite_entity'),
+        traits: {
+            regenerative: 1,
+            gluttony: 1
+        },
+        solar: {
+            red: loc('race_krakenite_solar_red'),
+            hell: loc('race_krakenite_solar_hell'),
+            gas: loc('race_krakenite_solar_gas'),
+            gas_moon: loc('race_krakenite_solar_gas_moon'),
+            dwarf: loc('race_krakenite_solar_dwarf'),
+        },
+        fanaticism: 'regenerative',
+        basic(){ return true; }
+    },
+    // Expansion 3.0 species
+    emberling: {
+        name: loc('race_emberling'),
+        desc: loc('race_emberling_desc'),
+        type: 'heat',
+        home: loc('race_emberling_home'),
+        entity: loc('race_emberling_entity'),
+        traits: {
+            fiery: 1,
+            hard_of_hearing: 1
+        },
+        solar: {
+            red: loc('race_emberling_solar_red'),
+            hell: loc('race_emberling_solar_hell'),
+            gas: loc('race_emberling_solar_gas'),
+            gas_moon: loc('race_emberling_solar_gas_moon'),
+            dwarf: loc('race_emberling_solar_dwarf'),
+        },
+        fanaticism: 'fiery',
+        basic(){ return true; }
+    },
+    // Expansion 3.0 species
+    frostkin: {
+        name: loc('race_frostkin'),
+        desc: loc('race_frostkin_desc'),
+        type: 'polar',
+        home: loc('race_frostkin_home'),
+        entity: loc('race_frostkin_entity'),
+        traits: {
+            musical: 1,
+            lazy: 1
+        },
+        solar: {
+            red: loc('race_frostkin_solar_red'),
+            hell: loc('race_frostkin_solar_hell'),
+            gas: loc('race_frostkin_solar_gas'),
+            gas_moon: loc('race_frostkin_solar_gas_moon'),
+            dwarf: loc('race_frostkin_solar_dwarf'),
+        },
+        fanaticism: 'musical',
+        basic(){ return true; }
+    },
+    // Expansion 3.0 species
+    sprite: {
+        name: loc('race_sprite'),
+        desc: loc('race_sprite_desc'),
+        type: 'fey',
+        home: loc('race_sprite_home'),
+        entity: loc('race_sprite_entity'),
+        traits: {
+            playful: 1,
+            frail: 1
+        },
+        solar: {
+            red: loc('race_sprite_solar_red'),
+            hell: loc('race_sprite_solar_hell'),
+            gas: loc('race_sprite_solar_gas'),
+            gas_moon: loc('race_sprite_solar_gas_moon'),
+            dwarf: loc('race_sprite_solar_dwarf'),
+        },
+        fanaticism: 'playful',
+        basic(){ return true; }
     },
     hellspawn: {
         name: loc('race_hellspawn'),

@@ -6,6 +6,10 @@ import { loc } from './locale.js';
 import { vBind, messageQueue, clearElement } from './functions.js';
 import { unlockAchieve } from './achieve.js';
 import { exHooks } from './expansion2.js';
+import { armyRating } from './civics.js';
+import { exFreeSoldiers } from './exbattle.js';
+import { arenaCreate, arenaGet, arenaRemove, arenaAddAllies, arenaAddEnemies, arenaAlive, arenaMount, arenaTerrain, arenaBanner, W, H } from './exarena.js';
+import { exPetPanel } from './ex3.js';
 
 // ------------------------------------------------------------------ verified time
 const net = { offset: null, checked: 0, error: false, busy: false };
@@ -55,7 +59,14 @@ export const xmasPrizes = {
     // permanent prizes
     ornament:   { cost: 300, kind: 'reward',  val: 1,  max: 3, icon: 'ornament' },
     stocking:   { cost: 400, plasmid: 250,          max: 5, icon: 'stocking' },
-    present:    { cost: 300, phage: 50,             max: 5, icon: 'gift' }
+    present:    { cost: 300, phage: 50,             max: 5, icon: 'gift' },
+    // Expansion 3.0: more permanent prizes (they keep working after the event ends)
+    snow_globe:  { cost: 350, kind: 'storage',   val: 2, max: 3, perm: true, icon: 'globe' },
+    gingerbread: { cost: 400, kind: 'minmorale', val: 1, max: 3, perm: true, icon: 'ginger' },
+    sleigh_bell: { cost: 350, kind: 'tax',       val: 2, max: 3, perm: true, icon: 'bell' },
+    north_star:  { cost: 350, kind: 'food',      val: 3, max: 3, perm: true, icon: 'nstar' },
+    candy_forge: { cost: 400, kind: 'army',      val: 2, max: 3, perm: true, icon: 'forge' },
+    frost_crown: { cost: 600, kind: 'morale',    val: 1, max: 3, perm: true, icon: 'crown' }
 };
 
 function state(){
@@ -66,6 +77,11 @@ function state(){
     ['canes','earned','spent','end','ornaments','frac'].forEach(function(k){ if (typeof s[k] !== 'number'){ s[k] = 0; } });
     if (!s.perks || typeof s.perks !== 'object'){ s.perks = {}; }
     if (!s.bought || typeof s.bought !== 'object'){ s.bought = {}; }
+    if (!s.keep || typeof s.keep !== 'object'){ s.keep = {}; }
+    if (!s.q || typeof s.q !== 'object'){ s.q = { day: '', list: [] }; }
+    if (!s.boss || typeof s.boss !== 'object'){ s.boss = { best: 0, day: '', paid: 0 }; }
+    if (!s.snow || typeof s.snow !== 'object'){ s.snow = { day: '', won: {} }; }
+    ['boss_best','realT'].forEach(function(k){ if (typeof s[k] !== 'number'){ s[k] = 0; } });
     return s;
 }
 
@@ -78,6 +94,7 @@ function current(){
         if (s.id !== id){
             // a new Christmas: fresh canes and shop (permanent prizes you already have stay)
             s.id = id; s.canes = 50; s.earned = 50; s.spent = 0; s.perks = {}; s.bought = {}; s.gift = ''; s.frac = 0;
+            s.q = { day: '', list: [] }; s.boss = { best: 0, day: '', paid: 0 }; s.snow = { day: '', won: {} };
             s.end = exEvents.xmas.end(now);
             messageQueue(loc('ex_xmas_start'),'special',false,['events']);
         }
@@ -100,9 +117,16 @@ export function eventBonus(kind){
         let p = xmasPrizes[k];
         if (p.kind === kind && p.limited && perkActive(k)){ total += p.val; }
     });
+    let s = global.stats['ex_event'];
     if (kind === 'reward'){
-        let s = global.stats['ex_event'];
         total += s && s.ornaments ? s.ornaments * xmasPrizes.ornament.val : 0;
+    }
+    // permanent prizes (kept forever in s.keep)
+    if (s && s.keep){
+        Object.keys(s.keep).forEach(function(k){
+            let p = xmasPrizes[k];
+            if (p && p.perm && p.kind === kind){ total += s.keep[k] * p.val; }
+        });
     }
     return total;
 }
@@ -110,31 +134,220 @@ exHooks.eventBonus = function(kind){
     return global.race && global.race['divine_trial'] ? 0 : eventBonus(kind);
 };
 
-// Once per long game loop: earn Candy Canes (1 per game day, more with a big population), resync the clock
+// Once per long game loop: earn Candy Canes and resync the clock.
+// Expansion 3.0: passive Candy Canes come from real time played (1 per real minute), not game days or population,
+// so Time Speed and huge populations don't make them too easy. Daily quests, the boss and snowball fights give the rest.
 export function eventTick(){
     if (!net.checked || Date.now() - net.checked > 600000){ eventSync(); }
     let ev = current();
     if (!ev || !global.race || global.race.species === 'protoplasm'){ return; }
-    let pop = global.resource[global.race.species] ? global.resource[global.race.species].amount : 0;
-    ev.s.frac += 0.5 + Math.min(pop, 5000) / 1000;
-    if (ev.s.frac >= 1){
-        let n = Math.floor(ev.s.frac);
-        ev.s.frac -= n;
+    let now = Date.now();
+    if (!ev.s.realT || now - ev.s.realT > 600000){ ev.s.realT = now; }
+    let mins = (now - ev.s.realT) / 60000;
+    if (mins >= 1){
+        let n = Math.floor(mins);
+        ev.s.realT += n * 60000;
         ev.s.canes += n;
         ev.s.earned += n;
     }
+    questTick(ev);
+}
+
+// ------------------------------------------------------------------ daily quests (3 new ones every real day)
+const questPool = ['build','citizens','research','knowledge','days','snowball','boss','spend','soldiers'];
+function cityCount(){
+    let n = 0;
+    Object.keys(global.city || {}).forEach(function(k){ if (global.city[k] && typeof global.city[k].count === 'number'){ n += global.city[k].count; } });
+    return n;
+}
+function techCount(){ let n = 0; Object.keys(global.tech || {}).forEach(k => n += Number(global.tech[k]) || 0); return n; }
+function questValue(type, s){
+    switch (type){
+        case 'build': return cityCount();
+        case 'citizens': return global.resource[global.race.species] ? global.resource[global.race.species].amount : 0;
+        case 'research': return techCount();
+        case 'knowledge': return global.stats.know || 0;
+        case 'days': return global.stats.days || 0;
+        case 'snowball': return Object.keys(s.snow.won || {}).length && s.snow.day === s.q.day ? 1 : 0;
+        case 'boss': return s.boss.day === s.q.day ? 1 : 0;
+        case 'spend': return s.spent;
+        case 'soldiers': return global.civic && global.civic.garrison ? global.civic.garrison.workers : 0;
+    }
+    return 0;
+}
+function questMake(type, s){
+    let base = questValue(type, s);
+    switch (type){
+        case 'build': return { type, base, need: 15, reward: 50 };
+        case 'citizens': return { type, base: 0, need: Math.max(25, Math.round(base * 1.05) + 5), reward: 40 };
+        case 'research': return { type, base, need: 5, reward: 60 };
+        case 'knowledge': return { type, base, need: Math.max(5000, Math.round((global.resource.Knowledge ? global.resource.Knowledge.max : 1000) * 2)), reward: 50 };
+        case 'days': return { type, base, need: 60, reward: 40 };
+        case 'snowball': return { type, base: 0, need: 1, reward: 60 };
+        case 'boss': return { type, base: 0, need: 1, reward: 50 };
+        case 'spend': return { type, base, need: 200, reward: 40 };
+        case 'soldiers': return { type, base: 0, need: Math.max(10, Math.round(base * 1.1) + 2), reward: 40 };
+    }
+}
+function questTick(ev){
+    let s = ev.s;
+    let day = ev.now.toISOString().slice(0, 10);
+    if (s.q.day !== day){
+        // the same three quests for everyone that day (picked from the date)
+        let seed = Number(day.replace(/-/g, '')) % 233280;
+        let pool = questPool.slice();
+        let list = [];
+        for (let i = 0; i < 3; i++){
+            seed = (seed * 9301 + 49297) % 233280;
+            let k = pool.splice(Math.floor(seed / 233280 * pool.length), 1)[0];
+            list.push(questMake(k, s));
+        }
+        s.q = { day: day, list: list };
+    }
+    s.q.list.forEach(function(q){
+        if (q.done){ return; }
+        let have = questValue(q.type, s) - q.base;
+        q.have = Math.max(0, have);
+        if (have >= q.need){
+            q.done = true;
+            s.canes += q.reward; s.earned += q.reward;
+            messageQueue(loc('ex3_quest_done',[loc(`ex3_quest_${q.type}`,[q.need.toLocaleString()]), q.reward]),'success',false,['events']);
+        }
+    });
+}
+
+// ------------------------------------------------------------------ the Frost Tyrant (boss fight)
+// Endless tiers: each tier has 5x the health of the last, and the fight lasts 90 seconds. Soldiers that get knocked
+// out come home wounded. Huge armies (or edited saves) only reach a few more tiers, because health grows so fast.
+function soldierPower(){ return global.civic && global.civic.garrison ? Math.max(1, armyRating(100, 'army', 0) / 100) : 1; }
+function bossHp(t){ return 2e5 * (5 ** (t - 1)); }
+const bossFight = { sent: 0, ko: 0, tier: 1 };
+export function bossStart(){
+    let ev = current();
+    if (!ev || arenaGet('xmasboss')){ return false; }
+    let n = Math.min(exFreeSoldiers(), 400);
+    if (n <= 0){ return false; }
+    global.civic.garrison.workers -= n;
+    bossFight.sent = n; bossFight.ko = 0; bossFight.tier = 1;
+    let a = arenaCreate('xmasboss', {
+        theme: 'xmas', title: loc('ex3_boss_title',[1]), timer: 90,
+        terrain: arenaTerrain('xmas', 777, { n: 6 }),
+        onUnitLost(side, k){ if (side === 'ally'){ bossFight.ko += k; } },
+        onStep(ar){
+            ar.sub = loc('ex3_arena_sub',[arenaAlive(ar, 'ally').toLocaleString(), '']);
+            let boss = ar.units.find(u => u.side === 'enemy' && u.boss && u.alive);
+            if (ar.t > 60 && boss && !boss.enraged){ boss.enraged = true; boss.power *= 3; boss.rate *= 1.5; arenaBanner(ar, loc('ex3_boss_enrage'), 2); }
+            if (!boss && ar.state === 'fight'){
+                bossFight.tier++;
+                spawnTyrant(ar, bossFight.tier);
+            }
+            if (arenaAlive(ar, 'ally') === 0 && ar.state === 'fight'){ ar.state = 'lost'; bossEnd(ar); }
+        },
+        onEnd(why, ar){ bossEnd(ar); }
+    });
+    let p = soldierPower();
+    arenaAddAllies(a, { n: n, power: p, hp: 100, rate: 1.3, range: 34, speed: 15, kind: 'soldier' });
+    spawnTyrant(a, 1);
+    ev.s.boss.day = ev.now.toISOString().slice(0, 10);
+    return true;
+}
+function spawnTyrant(a, t){
+    a.title = loc('ex3_boss_title',[t]);
+    arenaAddEnemies(a, { n: 1, boss: true, kind: 'snowlord', label: loc('ex3_boss_name',[t]), ai: 'ranged', range: 60, rate: 1.1, speed: 10,
+        hp: bossHp(t), power: 120, special: ['frost','volley','dash'], r: 8, spawn: 'right', color: '#1d4f8a' });
+    arenaAddEnemies(a, { n: 2 + t, kind: 'hound', ai: 'melee', speed: 24, rate: 1.4, hp: bossHp(t) * 0.02, power: 80, color: '#8fb8de' });
+    if (t > 1){ arenaBanner(a, loc('ex3_boss_next',[t]), 2); }
+}
+function bossEnd(a){
+    if (a._ended){ return; }
+    a._ended = true;
+    let ev = current();
+    let cleared = bossFight.tier - 1;
+    let back = bossFight.sent;
+    if (global.civic && global.civic.garrison){
+        global.civic.garrison.workers += back;
+        global.civic.garrison.wounded = Math.min(global.civic.garrison.workers, (global.civic.garrison.wounded || 0) + Math.min(back, bossFight.ko));
+    }
+    bossFight.sent = 0;
+    let msg = loc('ex3_boss_result',[cleared]);
+    if (ev){
+        let s = ev.s;
+        let reward = 0;
+        if (cleared > s.boss.best){ reward += (cleared - s.boss.best) * 40; s.boss.best = cleared; }
+        let day = ev.now.toISOString().slice(0, 10);
+        if (s.boss.paid !== day){ s.boss.paid = day; reward += 15; }
+        if (reward > 0){ s.canes += reward; s.earned += reward; msg += ' ' + loc('ex3_canes_won',[reward]); }
+        s.boss_best = Math.max(s.boss_best, cleared);
+    }
+    arenaBanner(a, msg, 4);
+    messageQueue(msg,'success',false,['events']);
+    setTimeout(function(){ arenaRemove('xmasboss'); }, 4000);
+}
+
+// ------------------------------------------------------------------ snowball fight (capture every snow fort)
+const snowDiff = { easy: { elves: 8, reward: 20 }, normal: { elves: 14, reward: 40 }, hard: { elves: 22, reward: 70 } };
+const snowFight = { sent: 0, diff: '' };
+export function snowStart(diff){
+    let ev = current();
+    if (!ev || arenaGet('snowball') || !snowDiff[diff]){ return false; }
+    let n = Math.min(exFreeSoldiers(), 40);
+    if (n < 5){ return false; }
+    global.civic.garrison.workers -= n;
+    snowFight.sent = n; snowFight.diff = diff;
+    let bases = [{ x: 60, y: 22, r: 9, owner: 'enemy' }, { x: 95, y: 66, r: 9, owner: 'enemy' }, { x: 132, y: 30, r: 9, owner: 'enemy' }];
+    let a = arenaCreate('snowball', {
+        theme: 'snow', title: loc('ex3_snow_title',[loc(`ex3_snow_${diff}`)]), timer: 120, bases: bases,
+        terrain: arenaTerrain('snow', 31, { n: 6 }),
+        onStep(ar){
+            let held = ar.bases.filter(b => b.owner === 'ally').length;
+            ar.sub = loc('ex3_snow_sub',[held, ar.bases.length]);
+            if (held === ar.bases.length && ar.state === 'fight'){ ar.state = 'won'; snowEnd(ar, true); }
+            else if (arenaAlive(ar, 'ally') === 0 && ar.state === 'fight'){ ar.state = 'lost'; snowEnd(ar, false); }
+        },
+        onEnd(why, ar){ snowEnd(ar, false); }
+    });
+    // snowballs don't hurt for real: knocked-out soldiers just walk home
+    arenaAddAllies(a, { n: n, power: 1, hp: 3, rate: 0.9, range: 28, speed: 16, snow: true });
+    let elves = snowDiff[diff].elves;
+    let made = arenaAddEnemies(a, { n: elves, kind: 'imp', ai: 'ranged', range: 26, rate: 0.8, speed: 13, hp: 3, power: 1, snow: true, spawn: 'any' });
+    made.forEach(function(u, i){ u.home = bases[i % bases.length]; u.x = u.home.x + (Math.random() - 0.5) * 10; u.y = u.home.y + (Math.random() - 0.5) * 10; u.px = u.x; u.py = u.y; });
+    arenaBanner(a, loc('ex3_snow_go'), 2);
+    return true;
+}
+function snowEnd(a, won){
+    if (a._ended){ return; }
+    a._ended = true;
+    if (global.civic && global.civic.garrison){ global.civic.garrison.workers += snowFight.sent; }
+    snowFight.sent = 0;
+    let ev = current();
+    let msg = loc(won ? 'ex3_snow_won' : 'ex3_snow_lost');
+    if (won && ev){
+        let day = ev.now.toISOString().slice(0, 10);
+        if (ev.s.snow.day !== day){ ev.s.snow = { day: day, won: {} }; }
+        if (!ev.s.snow.won[snowFight.diff]){
+            ev.s.snow.won[snowFight.diff] = 1;
+            let r = snowDiff[snowFight.diff].reward;
+            ev.s.canes += r; ev.s.earned += r;
+            msg += ' ' + loc('ex3_canes_won',[r]);
+        }
+        else { msg += ' ' + loc('ex3_snow_again'); }
+    }
+    arenaBanner(a, msg, 4);
+    messageQueue(msg, won ? 'success' : 'warning', false, ['events']);
+    setTimeout(function(){ arenaRemove('snowball'); }, 4000);
 }
 
 function buy(key){
     let ev = current();
     if (!ev){ return false; }
     let s = ev.s, p = xmasPrizes[key];
-    let owned = p.limited ? (s.perks[key] ? 1 : 0) : (key === 'ornament' ? s.ornaments : (s.bought[key] || 0));
+    let owned = p.limited ? (s.perks[key] ? 1 : 0) : (key === 'ornament' ? s.ornaments : (p.perm ? (s.keep[key] || 0) : (s.bought[key] || 0)));
     if (owned >= (p.max || 1) || s.canes < p.cost){ return false; }
     s.canes -= p.cost;
     s.spent += p.cost;
     if (p.limited){ s.perks[key] = 1; }
     else if (key === 'ornament'){ s.ornaments++; }
+    else if (p.perm){ s.keep[key] = (s.keep[key] || 0) + 1; }
     else {
         s.bought[key] = (s.bought[key] || 0) + 1;
         if (p.plasmid){
@@ -173,7 +386,13 @@ const art = {
     star: '<path d="M32 8l6.5 14 15 1.6-11.2 10 3.2 14.9L32 41l-13.5 7.5 3.2-14.9-11.2-10 15-1.6z" fill="#ffd66b"/>',
     elf: '<path d="M20 26 L32 4 L44 26z" fill="#2e7d32"/><circle cx="32" cy="5" r="3" fill="#fff"/><circle cx="32" cy="34" r="10" fill="#f1c27d"/><path d="M22 32 l-6 -4 M42 32 l6 -4" stroke="#f1c27d" stroke-width="3"/><rect x="24" y="44" width="16" height="12" fill="#c0392b"/><circle cx="28" cy="33" r="1.5" fill="#222"/><circle cx="36" cy="33" r="1.5" fill="#222"/>',
     ornament: '<rect x="28" y="10" width="8" height="6" fill="#ffd66b"/><circle cx="32" cy="34" r="18" fill="#1565c0"/><path d="M16 32 q16 8 32 0" stroke="#ffd66b" stroke-width="3" fill="none"/><circle cx="26" cy="28" r="3" fill="#fff" opacity=".6"/>',
-    stocking: '<path d="M22 10 h18 v26 l10 8 a6 6 0 0 1 -6 10 l-16 -6 a8 8 0 0 1 -6 -8z" fill="#c0392b"/><rect x="20" y="8" width="22" height="8" fill="#fff"/>'
+    stocking: '<path d="M22 10 h18 v26 l10 8 a6 6 0 0 1 -6 10 l-16 -6 a8 8 0 0 1 -6 -8z" fill="#c0392b"/><rect x="20" y="8" width="22" height="8" fill="#fff"/>',
+    globe: '<rect x="18" y="48" width="28" height="8" rx="2" fill="#6d4c41"/><circle cx="32" cy="30" r="18" fill="#cfe8ff" stroke="#fff" stroke-width="2"/><path d="M20 40 h24" stroke="#fff" stroke-width="4"/><path d="M32 20 l6 14 h-12z" fill="#1b5e20"/><circle cx="24" cy="24" r="1.5" fill="#fff"/><circle cx="40" cy="22" r="1.2" fill="#fff"/><circle cx="36" cy="30" r="1" fill="#fff"/>',
+    ginger: '<path d="M16 56 V34 L32 18 L48 34 V56z" fill="#a0522d"/><path d="M14 36 L32 16 L50 36" stroke="#fff" stroke-width="3" fill="none" stroke-dasharray="3 2"/><rect x="28" y="42" width="8" height="14" fill="#5d2f12"/><rect x="20" y="38" width="6" height="6" fill="#ffd66b"/><rect x="38" y="38" width="6" height="6" fill="#ffd66b"/><circle cx="24" cy="30" r="2" fill="#e53935"/><circle cx="40" cy="30" r="2" fill="#43a047"/>',
+    bell: '<path d="M32 12 c-10 0 -14 10 -14 22 l-4 8 h36 l-4 -8 c0 -12 -4 -22 -14 -22z" fill="#ffd66b" stroke="#c9a43b" stroke-width="2"/><circle cx="32" cy="46" r="4" fill="#c9a43b"/><path d="M24 10 q8 -6 16 0" stroke="#c0392b" stroke-width="3" fill="none"/>',
+    nstar: '<path d="M32 4 L36 28 L60 32 L36 36 L32 60 L28 36 L4 32 L28 28z" fill="#fff8c4" stroke="#ffd66b" stroke-width="1.5"/><circle cx="32" cy="32" r="5" fill="#ffd66b"/>',
+    forge: '<rect x="12" y="34" width="40" height="18" rx="2" fill="#5d4037"/><path d="M16 34 l6 -16 h20 l6 16" fill="#8d6e63"/><path d="M26 30 q6 -14 12 0" fill="#ff7043"/><path d="M22 46 l6 -10 m4 10 l6 -10" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M22 46 l6 -10" stroke="#e53935" stroke-width="3" stroke-dasharray="2 2"/>',
+    crown: '<path d="M12 44 l4 -22 10 10 6 -16 6 16 10 -10 4 22z" fill="#bfe9ff" stroke="#fff" stroke-width="1.5"/><rect x="12" y="44" width="40" height="6" rx="2" fill="#7fb3d5"/><circle cx="32" cy="34" r="3" fill="#4fc3f7"/>'
 };
 export function xmasIcon(k, size){
     size = size || 40;
@@ -229,6 +448,28 @@ export function drawEventTab(){
             <div style="margin:.5rem 0">
                 <button class="button is-success" :disabled="giftDone()" @click="gift()">${xmasIcon('gift', 22)} {{ giftLabel() }}</button>
             </div>
+            <h3 class="has-text-warning" style="margin-top:.8rem">${loc('ex3_quests')}</h3>
+            <div class="has-text-advanced">${loc('ex3_quests_desc')}</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.5rem;margin:.4rem 0">
+                <div v-for="q in quests()" :key="q.type" style="border:1px solid rgba(128,128,128,.4);border-radius:6px;padding:.4rem">
+                    <div :class="q.done ? 'has-text-success' : 'has-text-warning'">{{ q.name }}</div>
+                    <div class="ex-ach-bar"><span :style="{ width: q.pct + '%' }"></span></div>
+                    <div class="has-text-advanced">{{ q.prog }} · ${loc('ex3_quest_reward')} {{ q.reward }}</div>
+                </div>
+            </div>
+            <h3 class="has-text-warning" style="margin-top:.8rem">${loc('ex3_boss_head')}</h3>
+            <div class="has-text-advanced">${loc('ex3_boss_desc')}</div>
+            <div class="ex-boss-arena" v-pre style="margin:.3rem 0"></div>
+            <div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">
+                <button class="button is-small is-danger" :disabled="fighting('xmasboss')" @click="boss()">${loc('ex3_boss_fight')}</button>
+                <span class="has-text-advanced">{{ bossInfo() }}</span>
+            </div>
+            <h3 class="has-text-warning" style="margin-top:.8rem">${loc('ex3_snow_head')}</h3>
+            <div class="has-text-advanced">${loc('ex3_snow_desc')}</div>
+            <div class="ex-snow-arena" v-pre style="margin:.3rem 0"></div>
+            <div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">
+                <button v-for="d in ['easy','normal','hard']" :key="d" class="button is-small is-info" :disabled="fighting('snowball')" @click="snow(d)">{{ snowLabel(d) }}</button>
+            </div>
             <h3 class="has-text-warning" style="margin-top:.8rem">${loc('ex_xmas_limited')}</h3>
             <div class="has-text-advanced">${loc('ex_xmas_limited_desc')}</div>
             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.5rem;margin:.4rem 0">
@@ -248,6 +489,7 @@ export function drawEventTab(){
             </div>
             <div class="has-text-advanced">${loc('ex_xmas_spirit_note')} ({{ fmt(s.spent) }}/1,000)</div>
         </div>
+        <div v-if="mode() !== 'xmas' && keeps()" class="has-text-success" style="margin-top:.5rem">{{ keeps() }}</div>
     </div>`);
     let tick = { n: 0 };
     vBind({
@@ -262,6 +504,12 @@ export function drawEventTab(){
             },
             retry(){ eventSync(); },
             ornaments(){ let s = global.stats['ex_event']; return s && s.ornaments ? loc('ex_xmas_ornament_have',[s.ornaments]) : ''; },
+            keeps(){
+                let s = global.stats['ex_event'];
+                if (!s || !s.keep){ return ''; }
+                let list = Object.keys(s.keep).filter(k => s.keep[k] > 0 && xmasPrizes[k]).map(k => `${loc(`ex_xmas_${k}`)} x${s.keep[k]}`);
+                return list.length ? loc('ex3_xmas_keeps',[list.join(', ')]) : '';
+            },
             left(){
                 this.t.n;
                 let now = eventNow();
@@ -277,15 +525,32 @@ export function drawEventTab(){
             },
             giftLabel(){ return this.giftDone() ? loc('ex_xmas_gift_done') : loc('ex_xmas_gift'); },
             gift(){ openGift(); this.t.n++; },
+            quests(){
+                this.t.n;
+                return (this.s.q && this.s.q.list ? this.s.q.list : []).map(function(q){
+                    let have = q.done ? q.need : Math.min(q.need, q.have || 0);
+                    return { type: q.type, done: q.done, reward: q.reward, name: loc(`ex3_quest_${q.type}`,[q.need.toLocaleString()]),
+                        pct: Math.round(have / q.need * 100), prog: q.done ? loc('ex3_quest_complete') : `${Math.floor(have).toLocaleString()} / ${q.need.toLocaleString()}` };
+                });
+            },
+            fighting(id){ this.t.n; return !!arenaGet(id); },
+            boss(){ if (!bossStart()){ messageQueue(loc('ex3_need_soldiers',[1]),'warning',false,['events']); } this.t.n++; },
+            bossInfo(){ this.t.n; return loc('ex3_boss_info',[this.s.boss ? this.s.boss.best : 0]); },
+            snow(d){ if (!snowStart(d)){ messageQueue(loc('ex3_need_soldiers',[5]),'warning',false,['events']); } this.t.n++; },
+            snowLabel(d){
+                this.t.n;
+                let won = this.s.snow && this.s.snow.won && this.s.snow.won[d] && eventNow() && this.s.snow.day === eventNow().toISOString().slice(0, 10);
+                return loc('ex3_snow_btn',[loc(`ex3_snow_${d}`), snowDiff[d].reward]) + (won ? ' ✓' : '');
+            },
             buy(k){ buy(k); this.t.n++; },
             prizes(limited){
                 this.t.n; this.s.canes;
                 let s = this.s;
                 return Object.keys(xmasPrizes).filter(function(k){ return !!xmasPrizes[k].limited === limited; }).map(function(k){
                     let p = xmasPrizes[k];
-                    let owned = p.limited ? (s.perks[k] ? 1 : 0) : (k === 'ornament' ? s.ornaments : (s.bought[k] || 0));
+                    let owned = p.limited ? (s.perks[k] ? 1 : 0) : (k === 'ornament' ? s.ornaments : (p.perm ? (s.keep[k] || 0) : (s.bought[k] || 0)));
                     let max = p.max || 1;
-                    let desc = p.kind ? loc(`ex_bonus_${p.kind}`,[p.val]) : (p.plasmid ? loc('ex_xmas_plasmid',[p.plasmid]) : loc('ex_xmas_phage',[p.phage]));
+                    let desc = p.kind ? loc(`ex_bonus_${p.kind}`,[p.val]) + (p.perm ? ` ${loc('ex3_xmas_forever')}` : '') : (p.plasmid ? loc('ex_xmas_plasmid',[p.plasmid]) : loc('ex_xmas_phage',[p.phage]));
                     return {
                         key: k, name: loc(`ex_xmas_${k}`), desc: desc, icon: xmasIcon(p.icon, 40),
                         can: owned < max && s.canes >= p.cost,
@@ -298,6 +563,14 @@ export function drawEventTab(){
     // refresh the clock-based parts every few seconds
     let timer = setInterval(function(){
         if (!document.getElementById('exEvent')){ clearInterval(timer); return; }
-        tick.n++;
-    }, 3000);
+        if (document.getElementById('exEvent').offsetParent !== null){ tick.n++; }
+    }, 2000);
+    let mountArenas = function(){
+        let b = $('#exEvent .ex-boss-arena')[0], sn = $('#exEvent .ex-snow-arena')[0];
+        if (b && !b.dataset.bound){ b.dataset.bound = 1; arenaMount('xmasboss', b, { theme: 'xmas', idle: loc('ex3_boss_idle'), maxHeight: '260px' }); }
+        if (sn && !sn.dataset.bound){ sn.dataset.bound = 1; arenaMount('snowball', sn, { theme: 'snow', idle: loc('ex3_snow_idle'), maxHeight: '260px' }); }
+    };
+    setTimeout(mountArenas, 50);
+    let mt = setInterval(function(){ if (!document.getElementById('exEvent')){ clearInterval(mt); return; } mountArenas(); }, 3000);
+    exPetPanel(tab);
 }

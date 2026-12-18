@@ -6,7 +6,7 @@ import { universe_affixes, universe_types, piracy } from './space.js';
 import { monsters } from './portal.js';
 import { loc } from './locale.js'
 import { perkRank, scenarioAchieves } from './functions.js';
-import { exPerkData, exMilestoneHTML } from './expansion2.js';
+import { exPerkData, exMilestoneHTML, towerHooks } from './expansion2.js';
 
 const achieve_list = {
     misc: [
@@ -26,7 +26,7 @@ const achieve_list = {
         'extinct_shroomi','extinct_moldling','extinct_mantis','extinct_scorpid','extinct_antid','extinct_sharkin','extinct_octigoran','extinct_dryad',
         'extinct_satyr','extinct_phoenix','extinct_salamander','extinct_yeti','extinct_wendigo','extinct_tuskin','extinct_kamel','extinct_balorg',
         'extinct_imp','extinct_seraph','extinct_unicorn','extinct_synth','extinct_nano','extinct_ghast','extinct_shoggoth','extinct_dwarf',
-        'extinct_raccoon','extinct_lichen','extinct_wyvern','extinct_beholder','extinct_djinn','extinct_narwhal','extinct_bombardier','extinct_nephilim',
+        'extinct_raccoon','extinct_lichen','extinct_wyvern','extinct_beholder','extinct_djinn','extinct_narwhal','extinct_bombardier','extinct_nephilim','extinct_golemite','extinct_strix','extinct_musteli','extinct_ovine','extinct_froglin','extinct_beetleborn','extinct_mycelid','extinct_thornkin','extinct_krakenite','extinct_emberling','extinct_frostkin','extinct_sprite',
         'extinct_junker','extinct_sludge','extinct_ultra_sludge','extinct_custom','extinct_hybrid'
     ],
     genus: [
@@ -50,7 +50,7 @@ const achieve_list = {
         'ashanddust','exodus','obsolete','bluepill','retired','gross','lamentis','overlord',`adam_eve`,'endless_hunger',
         'barren_soil','red_tape','gloom_age','cramped','gauntlet','land_limit',
         'dark_ages','doomsday','total_collapse','hell_siege','eden_gate',
-        'plague','endless_night','iron_rule','last_light','extinction_event','abyssal_path','pilgrim_path','tower_conqueror','xmas_spirit'
+        'plague','endless_night','iron_rule','last_light','extinction_event','abyssal_path','pilgrim_path','rationed','tower_conqueror','tower_master15','pharaoh_slayer','abyss_diver','xmas_spirit'
     ],
 };
 
@@ -449,6 +449,16 @@ export function drawAchieve(args){
             }
         }
     });
+    // Expansion 3.0: locked achievements are shown greyed out, with a progress bar
+    if (!fool){
+        Object.keys(achievements).forEach(function (achievement){
+            if (global.stats.achieve[achievement]){ return; }
+            let pr = exAchieveProgress(achievement);
+            let pct = pr ? Math.min(100, Math.floor(pr[0] / pr[1] * 100)) : 0;
+            let label = pr ? `${pr[0]} / ${pr[1]} (${pct}%)` : `0%`;
+            achieve.append($(`<b-tooltip :label="flair('${achievement}')" position="is-bottom" size="is-small" animated><div class="achievement ex-ach-locked"><span class="has-text-grey">${achievements[achievement].name}</span><span>${achievements[achievement].desc}</span><span class="ex-ach-bar" title="${label}"><span style="width:${pct}%"></span></span><span class="ex-ach-pct">${label}</span></div></b-tooltip>`));
+        });
+    }
     set_alevel(level);
     set_ulevel(ulevel);
 
@@ -459,6 +469,9 @@ export function drawAchieve(args){
     else {
         Object.keys(feats).forEach(function (feat){
             let baseIcon = getBaseIcon(feat,'feat');
+            if (!global.stats.feat[feat]){
+                achieve.append($(`<b-tooltip :label="feat('${feat}')" position="is-bottom" size="is-small" animated><div class="achievement ex-ach-locked"><span class="has-text-grey">${feats[feat].name}</span><span>${feats[feat].desc}</span><span class="ex-ach-bar"><span style="width:0%"></span></span><span class="ex-ach-pct">0%</span></div></b-tooltip>`));
+            }
             if (global.stats.feat[feat]){
                 let star = global.stats.feat[feat] > 1 ? `<p class="flair" title="${sLevel(global.stats.feat[feat])} ${loc(baseIcon)}"><svg class="star${global.stats.feat[feat]}" version="1.1" x="0px" y="0px" width="16px" height="16px" viewBox="${svgViewBox(baseIcon)}" xml:space="preserve">${svgIcons(baseIcon)}</svg></p>` : '';
                 if (feat === 'easter'){
@@ -558,6 +571,7 @@ export function origAlevel(){
     return Math.min(a_level, 5);
 }
 
+towerHooks.alevel = function(){ return alevel(); };
 export function alevel(){
     let a_level = 1;
     if (global.race['no_plasmid']){ a_level++; }
@@ -572,7 +586,7 @@ export function alevel(){
     if (global.race['weak_army']){ a_level++; }
     if (global.race['poor_taxes']){ a_level++; }
     if (global.race['dull_minds']){ a_level++; }
-    if (global.race['divine_trial']){ a_level++; }
+    if (global.race['divine_trial'] && !global.race['ex_tainted']){ a_level++; }
     if (a_level > 10){
         a_level = 10;
     }
@@ -924,6 +938,26 @@ export function checkAdept(){
 
     rank = global.stats.feat['adept'] ? Math.min(rank, global.stats.feat['adept']) : 0;
     return rank;
+}
+
+// Expansion 3.0: progress toward a locked achievement, as [have, need] (or null when it can't be measured)
+function exAchieveProgress(name){
+    let count = function(frag){
+        return Object.keys(achievements).filter(k => k.startsWith(frag) && global.stats.achieve[k]).length;
+    };
+    switch (name){
+        case 'mass_extinction': return [count('extinct_'), 25];
+        case 'vigilante': return [count('extinct_'), 12];
+        case 'creator': return [count('genus_'), 9];
+        case 'heavyweight': return [count('genus_'), 8];
+        case 'explorer': return [count('biome_'), 6];
+        case 'tower_conqueror': return [Math.min(5, global.stats['ex3'] ? global.stats.ex3.toh_best || 0 : 0), 5];
+        case 'tower_master15': return [global.stats['ex3'] ? global.stats.ex3.toh_best || 0 : 0, 15];
+        case 'abyss_diver': return [Math.min(100, global.stats['ex3'] ? global.stats.ex3.abyss_best || 0 : 0), 100];
+        case 'pharaoh_slayer': return [global.stats['ex3'] && global.stats.ex3.eclipse_best ? Math.min(50, global.stats.ex3.eclipse_best) : 0, 50];
+        case 'xmas_spirit': return [Math.min(1000, global.stats['ex_event'] ? global.stats.ex_event.spent || 0 : 0), 1000];
+    }
+    return null;
 }
 
 function checkBigAchievement(frag, name, num, level){

@@ -4442,52 +4442,7 @@ export const actions = {
     eden: edenicTech(),
 };
 
-// Infinite end-game upgrades: buy forever, each level costs 60% more and helps a little
-const infiniteUpgrades = {
-    inf_lattice:   { res: ['Neutronium','Adamantite'], base: [5000, 8000], bonus: 1 },
-    inf_granary:   { res: ['Infernite','Graphene'], base: [2000, 50000], bonus: 2 },
-    inf_treasury:  { res: ['Bolognium','Vitreloy'], base: [20000, 20000], bonus: 2 },
-    inf_archive:   { res: ['Orichalcum','Aerogel'], base: [50000, 25000], bonus: 1 },
-    inf_forge:     { res: ['Adamantite','Infernite'], base: [25000, 5000], bonus: 2 },
-    inf_fertility: { res: ['Nanoweave','Stanene'], base: [10000, 100000], bonus: 3 },
-    inf_soul:      { res: ['Soul_Gem','Elerium'], base: [5, 5000], bonus: 1 }
-};
-Object.keys(infiniteUpgrades).forEach(function(key){
-    let up = infiniteUpgrades[key];
-    let cost = {};
-    up.res.forEach(function(res, i){
-        cost[res] = function(){ return Math.round(up.base[i] * (1.6 ** infLevel(key))); };
-    });
-    actions.city[key] = {
-        id: `city-${key}`,
-        title(){ return loc('inf_title',[loc(`${key}_name`), infLevel(key)]); },
-        desc(){ return `<div>${loc(`${key}_desc`)}</div><div class="has-text-special">${loc('inf_note')}</div>`; },
-        category: 'science',
-        reqs: {},
-        condition(){
-            return up.res.every(function(res){
-                return global.resource[res] && global.resource[res].display;
-            });
-        },
-        inflation: false,
-        cost: cost,
-        effect(){
-            let lvl = infLevel(key);
-            return `<div>${loc(`${key}_effect`,[up.bonus])}</div><div>${loc('inf_current',[key === 'inf_archive' ? +((1 - 0.99 ** lvl) * 100).toFixed(1) : lvl * up.bonus])}</div>`;
-        },
-        action(args){
-            if (payCosts($(this)[0])){
-                if (!global.city[key]){
-                    global.city[key] = { count: 0 };
-                }
-                global.city[key].count++;
-                return true;
-            }
-            return false;
-        },
-        queue_complete(){ return 0; }
-    };
-});
+// Expansion 3.0: the infinite upgrades moved to ARPA -> CRISPR as Permanent Upgrades (see experm.js).
 
 Object.keys(actions.space).forEach(function(region){
     if (!region.startsWith('spc_')){ return; }
@@ -5359,6 +5314,7 @@ const raceList = [
     'synth','nano',
     'ghast','shoggoth',
     'dwarf','raccoon','lichen','wyvern','beholder','djinn','narwhal','bombardier','nephilim',
+    'golemite','strix','musteli','ovine','froglin','beetleborn','mycelid','thornkin','krakenite','emberling','frostkin','sprite',
     'custom','hybrid'
 ];
 raceList.forEach(function(race){
@@ -5483,7 +5439,7 @@ Object.keys(challengeList).forEach(challenge => actions.evolution[challenge] = {
                     delete global.race['nerfed'];
                     delete global.race['badgenes'];
                 }
-                ['junker','cataclysm','banana','truepath','lone_survivor','fasting','warlord','plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path'].forEach(function(s){
+                ['junker','cataclysm','banana','truepath','lone_survivor','fasting','warlord','plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path','rationed'].forEach(function(s){
                     delete global.race[s];
                     $(`#evolution-${s}`).removeClass('hl');
                 });
@@ -5491,6 +5447,11 @@ Object.keys(challengeList).forEach(challenge => actions.evolution[challenge] = {
             else {
                 global.race[challengeList[challenge]] = 1;
                 $(`#${$(this)[0].id}`).addClass('hl');
+                // Rationed Stars can't be combined with the Trial of the Gods
+                if (challenge === 'divine_trial' && global.race['rationed']){
+                    delete global.race['rationed'];
+                    $(`#evolution-rationed`).removeClass('hl');
+                }
                 if (challenge === 'divine_trial'){
                     trialForceGenes();
                 }
@@ -5541,6 +5502,7 @@ const advancedChallengeList = {
     'last_light': {t: 's', e: 'last_light' },
     'abyssal_path': {t: 's', e: 'abyssal_path' },
     'pilgrim_path': {t: 's', e: 'pilgrim_path' },
+    'rationed': {t: 's', e: 'rationed' },
 };
 Object.keys(advancedChallengeList).forEach(challenge => actions.evolution[challenge] = {
     id: `evolution-${challenge}`,
@@ -5990,12 +5952,19 @@ function setScenario(scenario){
         });
     }
     else {
-        ['junker','cataclysm','banana','truepath','lone_survivor','fasting','warlord','plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path'].forEach(function(s){
+        ['junker','cataclysm','banana','truepath','lone_survivor','fasting','warlord','plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path','rationed'].forEach(function(s){
             delete global.race[s];
             $(`#evolution-${s}`).removeClass('hl');
         });
         global.race[scenario] = 1;
         $(`#evolution-${scenario}`).addClass('hl');
+        if (scenario === 'rationed'){
+            // Land Limit rules, and no Trial of the Gods
+            global.race['land_limit'] = 1;
+            $(`#evolution-land_limit`).addClass('hl');
+            delete global.race['divine_trial'];
+            $(`#evolution-divine_trial`).removeClass('hl');
+        }
 
         if (scenario === 'junker'){
             Object.keys(races).forEach(function(r){
@@ -6743,7 +6712,7 @@ export function setAction(c_action,action,type,old,prediction){
 // Land Limit: while Demolition Mode is on, clicking a building tears one down for a flat fee
 const landNoDemolish = ['smelter','factory','red_factory','nanite_factory','g_factory','foundry','storage_yard','warehouse','garage','banquet'];
 function landDemolish(c_action,action,type){
-    if (!global.race['land_limit'] || !global.race['land'] || !global.race.land['demolish']){
+    if (!global.race['land_limit'] || !global.race['land'] || !global.race.land['demolish'] || global.race['rationed']){
         return false;
     }
     let region = action === 'city' ? 'city' : ((action === 'space' || action === 'outerSol') ? landSpaceRegion(type) : false);

@@ -79,6 +79,53 @@ export function seededRandom(min, max, alt, useSeed) {
     return min + rnd * (max - min);
 }
 
+// ---- Expansion 3.0: superusers and the Trial of the Gods seal ----
+// Superusers (the first two players to reach Apotheosis, checked online) keep a token that is added to the end of
+// their exported save code. It is never stored inside the save itself.
+const exSalt = 'evolve-fanfork-v3';
+export function exHash(str){
+    let h = 0x811c9dc5, h2 = 0x01000193;
+    for (let i = 0; i < str.length; i++){
+        let c = str.charCodeAt(i);
+        h ^= c; h = Math.imul(h, 0x01000193) >>> 0;
+        h2 = (Math.imul(h2 ^ c, 0x5bd1e995) + i) >>> 0;
+    }
+    return h.toString(36) + h2.toString(36);
+}
+export function exSuperValid(tok){
+    if (typeof tok !== 'string'){ return false; }
+    let p = tok.split('.');
+    return p.length === 2 && p[0].length >= 8 && exHash(exSalt + p[0] + exSalt) === p[1];
+}
+export function exSuperMint(id){
+    return id + '.' + exHash(exSalt + id + exSalt);
+}
+export function exIsSuper(){
+    try { return exSuperValid(localStorage.getItem('evolve-su')); } catch (e){ return false; }
+}
+// During Trial of the Gods every save is sealed with a checksum of the whole save. A save changed by the Save Editor
+// or any other outside tool no longer matches, and the Trial is voided (no Divine stars) unless you're a superuser.
+export function exTrialSeal(state){
+    if (!state || !state.race){ return; }
+    delete state.race['ex_tg'];
+    if (!state.race['divine_trial']){ delete state.race['ex_tgv']; return; }
+    state.race['ex_tgv'] = 1;
+    state.race['ex_tg'] = exHash(JSON.stringify(state) + exSalt);
+}
+export function exTrialVerify(state){
+    if (!state || !state.race || !state.race['divine_trial'] || state.race['ex_tainted'] || exIsSuper()){ return true; }
+    let tag = state.race['ex_tg'];
+    if (!tag){
+        if (state.race['ex_tgv']){ state.race['ex_tainted'] = 1; state.race['ex_tainted_msg'] = 1; return false; }
+        return true;
+    }
+    delete state.race['ex_tg'];
+    let ok = exHash(JSON.stringify(state) + exSalt) === tag;
+    state.race['ex_tg'] = tag;
+    if (!ok){ state.race['ex_tainted'] = 1; state.race['ex_tainted_msg'] = 1; }
+    return ok;
+}
+
 {
     let global_data = save.getItem('evolved') || false;
     if (global_data) {
@@ -86,6 +133,7 @@ export function seededRandom(min, max, alt, useSeed) {
         let saveState = JSON.parse(LZString.decompressFromUTF16(global_data));
 
         if (saveState){
+            exTrialVerify(saveState);
             global = saveState;
         }
         else {
@@ -1269,7 +1317,7 @@ if (convertVersion(global['version']) < 104009){
 
 
 
-global['version'] = '2.1.0';
+global['version'] = '3.0.0';
 delete global['revision'];
 delete global['beta'];
 
@@ -1810,6 +1858,9 @@ if (!global.settings['at']){
 }
 
 // Expansion: Time Speed setting (1 = off) and the highest speed bought with Plasmids (2x is free).
+// Expansion 3.0 settings (must exist before the Vue bindings are made, or they won't update)
+if (typeof global.settings['showEclipse'] === 'undefined'){ global.settings['showEclipse'] = false; }
+if (typeof global.settings['exLite'] === 'undefined'){ global.settings['exLite'] = 'auto'; }
 if (!global.settings['tspeed']){
     global.settings['tspeed'] = 1;
 }
@@ -1928,6 +1979,8 @@ if (!global.settings.arpa['crispr']){
 if (!global.settings.arpa['blood']){
     global.settings.arpa['blood'] = false;
 }
+if (typeof global.settings.arpa['exvoid'] === 'undefined'){ global.settings.arpa['exvoid'] = false; }
+if (typeof global.settings.arpa['exaltar'] === 'undefined'){ global.settings.arpa['exaltar'] = false; }
 
 if (!global['arpa']){
     global['arpa'] = {};
@@ -2297,7 +2350,7 @@ function setRegionStates(reset){
             'showCiv','showCity','showIndustry','showPowerGrid','showMechLab','showShipYard',
             'showResearch','showCivic','showMil','showResources','showMarket','showStorage',
             'showGenetics','showSpace','showDeep','showGalactic','showPortal','showEden','showOuter',
-            'showTau','showEjector','showCargo','showAlchemy','showGovernor','arpa','showPsychic','showWish','showTrial','showOblivion'
+            'showTau','showEjector','showCargo','showAlchemy','showGovernor','arpa','showPsychic','showWish','showTrial','showOblivion','showEclipse'
         ],
         space: [
             'moon','red','hell','sun','gas','gas_moon','belt','dwarf','alpha','proxima',

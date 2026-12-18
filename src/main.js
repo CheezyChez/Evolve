@@ -24,11 +24,16 @@ import { getTopChange } from './wiki/change.js';
 import { enableDebug, updateDebugData } from './debug.js';
 import { expMod, infLevel, perkLvl, trialSeal, expSafety, scenarioClamp } from './functions.js';
 import { godTick, godPenalty, godMigrate } from './godstones.js';
-import { perkRank, tspeedSel } from './functions.js';
+import { perkRank, tspeedSel, exSpeed } from './functions.js';
 import { mapTick } from './civmap.js';
-import { exMoraleBonus, exMoralePenalty, exDaily } from './expansion2.js';
+import { exMoraleBonus, exMoralePenalty, exDaily, exMinMorale, exHooks } from './expansion2.js';
 import { exBattleTick } from './exbattle.js';
 import { eventTick } from './exevent.js';
+import { exArenaTick } from './exarena.js';
+import { exTowerDaily, exBattleLoad } from './extower.js';
+import { ex3 } from './experm.js';
+import { exCoreInit, exCoreDaily, exSaveHook } from './ex3.js';
+import { exGovMorale } from './civics.js';
 godMigrate();
 scenarioClamp();
 trialSeal();
@@ -98,7 +103,7 @@ $(document).keydown(function(e){
                             // are truthy, so the sub tab name is used for clarity.
                         case quickMap.showCiv:
                             tabName = 'spaceTabs';
-                            tabList = [s.showCity, s.showSpace, s.showDeep, s.showGalactic, s.showPortal, s.showOuter, s.showTau, s.showEden, s.showOblivion];
+                            tabList = [s.showCity, s.showSpace, s.showDeep, s.showGalactic, s.showPortal, s.showOuter, s.showTau, s.showEden, s.showOblivion, s.showEclipse];
                             break;
                         case quickMap.showCivic:
                             // not reaching Military
@@ -398,6 +403,11 @@ popover('morale',
             total += fed;
             obj.popper.append(`<p class="modal_bd"><span>${loc('govern_federation')}</span> <span class="has-text-success"> ${fed}%</span></p>`);
         }
+        if (exGovMorale() !== 0){
+            let gm = exGovMorale();
+            total += gm;
+            obj.popper.append(`<p class="modal_bd"><span>${loc(`govern_${global.civic.govern.type}`)}</span> <span class="has-text-${gm > 0 ? 'success' : 'danger'}"> ${gm}%</span></p>`);
+        }
 
         let milVal = govActive('militant',1);
         if (milVal){
@@ -608,11 +618,11 @@ vBind({
                 let outcome = global.race.pet.type === 'cat' ? Math.rand(0,3) : Math.rand(0,10);
                 if (outcome === 0){
                     global.race.pet.pet = -60;
-                    messageQueue(loc(`event_${global.race.pet.type}_pet_failure`,[loc(`event_${global.race.pet.type}_name${global.race.pet.name}`)]),false,false,['events','minor_events']);
+                    messageQueue(loc(`event_${global.race.pet.type}_pet_failure`,[(global.race.pet.custom || loc(`event_${global.race.pet.type}_name${global.race.pet.name}`))]),false,false,['events','minor_events']);
                 }
                 else {
                     global.race.pet.pet = 60;
-                    messageQueue(loc(`event_${global.race.pet.type}_pet_success`,[loc(`event_${global.race.pet.type}_name${global.race.pet.name}`)]),false,false,['events','minor_events']);
+                    messageQueue(loc(`event_${global.race.pet.type}_pet_success`,[(global.race.pet.custom || loc(`event_${global.race.pet.type}_name${global.race.pet.name}`))]),false,false,['events','minor_events']);
                 }
             }
         }
@@ -706,7 +716,7 @@ popover('topBarPlanet',
             if (global.race['gravity_well']){
                 challenges = challenges + `<div>${loc('evo_challenge_gravity_well_desc')}</div>`;
             }
-            ['barren_soil','red_tape','gloom_age','cramped','land_limit','dark_ages','doomsday','total_collapse','hell_siege','eden_gate','plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path'].forEach(function(c){
+            ['barren_soil','red_tape','gloom_age','cramped','land_limit','dark_ages','doomsday','total_collapse','hell_siege','eden_gate','plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path','rationed'].forEach(function(c){
                 if (global.race[c]){
                     let extra = c === 'doomsday' ? ` ${loc('evo_challenge_doomsday_left',[Math.max(0, 2000 - global.stats.days)])}` : '';
                     challenges = challenges + `<div>${loc(`evo_challenge_${c}_desc`)} ${loc(`evo_challenge_${c}_conditions`)}${extra}</div>`;
@@ -859,6 +869,7 @@ set_qlevel(calcQuantumLevel(true));
 
 $('#lbl_city').html('Village');
 
+var longAcc = 0; // Expansion: counts toward the next game day (Time Speed adds more per tick)
 var loopTick = 0; // Used to synchronize the fast, mid, and long loops to each other
 export function execGameLoops(periods = 1){
     // Currently there is no smart catch-up mechanism
@@ -869,7 +880,10 @@ export function execGameLoops(periods = 1){
     while (webWorker.s && periods--){
         ++loopTick;
         const doMid = (loopTick % webWorker.midRatio) === 0;
-        const doLong = (loopTick % webWorker.longRatio) === 0;
+        // Expansion 3.0 Time Speed: game days pass faster (speed x as many long loops), the fast and mid loops keep
+        // their normal rate and resource gains are multiplied instead.
+        longAcc += exSpeed();
+        const doLong = longAcc >= webWorker.longRatio;
 
         // Always run a faster loop before a slower loop
         fastLoop();
@@ -877,10 +891,13 @@ export function execGameLoops(periods = 1){
 
         // Perform callbacks before longLoop, so that any permanent results can be saved during longLoop
         doCallbacks();
-        if (doLong){ longLoop(); }
+        while (longAcc >= webWorker.longRatio && webWorker.s){
+            longAcc -= webWorker.longRatio;
+            longLoop();
+        }
 
         // Overflow prevention
-        if (doMid && doLong){ loopTick = 0; }
+        if (doMid && loopTick >= webWorker.longRatio){ loopTick = 0; }
     }
 }
 
@@ -896,6 +913,9 @@ if (window.Worker){
     }, false);
 }
 gameLoop('start');
+ex3();
+exBattleLoad();
+exCoreInit();
 
 resourceAlt();
 
@@ -975,6 +995,9 @@ function fastLoop(){
         if (global.civic.govern.type === 'federation'){
             bonus = govEffect.federation()[2];
         }
+        if (global.civic.govern.type === 'concord'){
+            bonus = govEffect.concord()[0];
+        }
         if (global.race['unified']){
             bonus += traits.unified.vars()[0];
         }
@@ -995,6 +1018,11 @@ function fastLoop(){
             breakdown.p['Global'][loc('civics_garrison_occupy')] = `${occupy}%`;
             global_multiplier *= 1 + (occupy / 100);
         }
+    }
+    if (global.civic.govern && global.civic.govern.type === 'concord'){
+        let concord = govEffect.concord()[1];
+        breakdown.p['Global'][loc('govern_concord')] = `${concord}%`;
+        global_multiplier *= 1 + (concord / 100);
     }
     if (global.genes['challenge'] && global.genes.challenge >= 2){
         let mastery = calc_mastery();
@@ -1235,8 +1263,9 @@ function fastLoop(){
         breakdown.p[global.race.species] = {};
     }
 
-    var time_multiplier = 0.25;
+    var time_multiplier = 0.25 * exSpeed();
     resetResBuffer();
+    exArenaTick(time_multiplier);
 
     if (global.race.species === 'protoplasm'){
         // Early Evolution Game
@@ -1409,6 +1438,7 @@ function fastLoop(){
         if (global.civic.govern.type === 'federation'){
             morale += govEffect.federation()[1];
         }
+        morale += exGovMorale();
 
         if (global.race['blood_thirst'] && global.race.blood_thirst_count >= 1){
             let blood_thirst = Math.ceil(Math.log2(global.race.blood_thirst_count));
@@ -3255,7 +3285,6 @@ function fastLoop(){
         if (global.race['hell_siege']){
             morale -= 15;
         }
-        moraleCap += infLevel('inf_soul');
         moraleCap += perkLvl('gloom_age') + perkLvl('eden_gate');
         moraleCap += exMoraleBonus() - exMoralePenalty();
         if (global.race['divine_trial']){
@@ -3272,6 +3301,8 @@ function fastLoop(){
         if (global.race['truepath']){
             m_min -= 25;
         }
+        // Expansion 3.0: perks that raise minimum morale (Permanent, Harmony and Sun Altar upgrades, event prizes, pets)
+        m_min += exMinMorale();
         if (global.civic.govern.fr > 0){
             let rev = morale / 2;
             global.city.morale.rev = rev;
@@ -8782,6 +8813,10 @@ function midLoop(){
         if (global.city['garrison']){
             lCaps['garrison'] += global.city.garrison.on * actions.city.garrison.soldiers();
         }
+        // Expansion 3.0: Frontier Fort (ARPA) houses soldiers
+        if (global.tech['ex_fort']){
+            lCaps['garrison'] += jobScale(global.tech['ex_fort'] * 4);
+        }
         if (global.space['space_barracks'] && !global.race['fasting']){
             let soldiers = actions.space.spc_red.space_barracks.soldiers();
             lCaps['garrison'] += Math.round(global.space.space_barracks.on * soldiers);
@@ -11580,8 +11615,11 @@ let sythMap = {
 };
 
 var kplv = 60;
+var lastSaveTime = 0;
 function longLoop(){
     mapTick();
+    exTowerDaily();
+    exCoreDaily();
     exDaily(messageQueue);
     exBattleTick();
     eventTick();
@@ -12874,9 +12912,11 @@ function longLoop(){
         restartNeeded = true;
     }
 
-    // Save game state
+    // Save game state (expansion: at most once every 4 real seconds, Time Speed runs more game days than that)
     global.stats['current'] = currentTimestamp;
-    if (!global.race.hasOwnProperty('geck')){
+    if (!global.race.hasOwnProperty('geck') && currentTimestamp - lastSaveTime >= 4000){
+        lastSaveTime = currentTimestamp;
+        exSaveHook();
         save.setItem('evolved',LZString.compressToUTF16(JSON.stringify(global)));
     }
 
@@ -12894,14 +12934,7 @@ function longLoop(){
         gameLoop('stop');
     }
 
-    if (atrack.t > 0 && tspeedSel() < 2){
-        atrack.t--;
-        global.settings.at--;
-        if (global.settings.at <= 0 || atrack.t <= 0){
-            global.settings.at = 0;
-            restartNeeded = true;
-        }
-    }
+    if (global.settings.at){ global.settings.at = 0; atrack.t = 0; }
 
     if (restartNeeded){
         gameLoop('stop');
@@ -12929,11 +12962,12 @@ function diffCalc(res,period){
         sec = Math.floor(sec * fast);
     }
 
-    global.resource[res].diff = +(global.resource[res].delta / (period / sec)).toFixed(2);
+    // Expansion: with Time Speed the gains are multiplied, but the display shows the normal per-second amount
+    global.resource[res].diff = +(global.resource[res].delta / (period / sec) / exSpeed()).toFixed(2);
     global.resource[res].delta = 0;
 
     if (global.resource[res].hasOwnProperty('gen') && global.resource[res].hasOwnProperty('gen_d')){
-        global.resource[res].gen = +(global.resource[res].gen_d / (period / sec)).toFixed(2);
+        global.resource[res].gen = +(global.resource[res].gen_d / (period / sec) / exSpeed()).toFixed(2);
         global.resource[res].gen_d = 0;
     }
 
@@ -13044,7 +13078,7 @@ intervals['version_check'] = setInterval(function(){
 }, 900000);
 
 let changeLog = $(`<div class="infoBox"></div>`);
-popover('versionLog',getTopChange(changeLog),{ wide: true });
+popover('versionLog',getTopChange(changeLog),{ wide: true, sticky: true });
 
 if (global.race['start_cataclysm']){
     start_cataclysm();

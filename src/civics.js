@@ -1,5 +1,6 @@
 import { global, seededRandom, keyMultiplier, sizeApproximation, p_on } from './vars.js';
 import { loc } from './locale.js';
+import { exHooks } from './expansion2.js';
 import { landWarGain, expMod } from './functions.js';
 import { calcPrestige, clearElement, popover, clearPopper, vBind, timeFormat, modRes, messageQueue, genCivName, darkEffect, eventActive, easterEgg, trickOrTreat } from './functions.js';
 import { universeAffix } from './achieve.js';
@@ -167,6 +168,11 @@ const government_desc = (function(type){
         federation_alt: loc('govern_federation_effect_alt',[25, govEffect.federation()[2], govEffect.federation()[1]]),
         magocracy: loc('govern_magocracy_effect',govEffect.magocracy()),
         dictator: loc('govern_dictator_effect',govEffect.dictator()),
+        tribal: loc('govern_tribal_effect',govEffect.tribal()),
+        stratocracy: loc('govern_stratocracy_effect',govEffect.stratocracy()),
+        meritocracy: loc('govern_meritocracy_effect',govEffect.meritocracy()),
+        ecotopia: loc('govern_ecotopia_effect',govEffect.ecotopia()),
+        concord: loc('govern_concord_effect',govEffect.concord()),
     };
     let effect = desc[type];
     if (global.race.universe === 'evil'){
@@ -272,6 +278,40 @@ export const govEffect = {
         }
         return [wiz, crystal];
     },
+    // Expansion 3.0 governments. Each returns its numbers like the originals do (stronger with High Tech and Governance).
+    tribal(){
+        let morale = global.tech['high_tech'] && global.tech['high_tech'] >= 12 ? 8 : 5;
+        let food = govActive('organizer',0) ? 15 : 10;
+        let tax = 10;
+        return [morale, food, tax];
+    },
+    stratocracy(){
+        let army = global.tech['high_tech'] && global.tech['high_tech'] >= 12 ? ( global.tech['high_tech'] >= 16 ? 35 : 30 ) : 25;
+        let morale = govActive('organizer',0) ? 3 : 5;
+        let tax = 5;
+        return [army, morale, tax];
+    },
+    meritocracy(){
+        let know = global.tech['high_tech'] && global.tech['high_tech'] >= 16 ? 15 : 10;
+        let morale = govActive('organizer',0) ? 5 : 3;
+        let food = 5;
+        return [know, morale, food];
+    },
+    ecotopia(){
+        let food = global.tech['high_tech'] && global.tech['high_tech'] >= 12 ? 25 : 20;
+        let growth = govActive('organizer',0) ? 20 : 15;
+        let tax = 8;
+        return [food, growth, tax];
+    },
+    // The Concord: bought once with 1,000 Harmony Crystals (forever). Better than a fully unified Federation.
+    concord(){
+        let unified = 55;
+        let global_prod = 20;
+        let morale = 15;
+        let army = 10;
+        let know = 5;
+        return [unified, global_prod, morale, army, know];
+    },
     dictator(){
         let stress = govActive('organizer',0) ? 25 : 30;
         let production = global.tech['high_tech'] && global.tech['high_tech'] >= 12 ? 12 : 10;
@@ -283,6 +323,31 @@ export const govEffect = {
         }
         return [stress, production, materials];
     }
+}
+
+// Expansion 3.0: the new governments' bonuses (percent), added to exBonus
+exHooks.govBonus = function(kind){
+    if (!global.civic || !global.civic.govern){ return 0; }
+    let t = global.civic.govern.type;
+    let e;
+    switch (t){
+        case 'tribal': e = govEffect.tribal(); return kind === 'food' ? e[1] : (kind === 'tax' ? -e[2] : 0);
+        case 'stratocracy': e = govEffect.stratocracy(); return kind === 'army' ? e[0] : (kind === 'tax' ? -e[2] : 0);
+        case 'meritocracy': e = govEffect.meritocracy(); return kind === 'know' ? e[0] : (kind === 'food' ? -e[2] : 0);
+        case 'ecotopia': e = govEffect.ecotopia(); return kind === 'food' ? e[0] : (kind === 'growth' ? e[1] : (kind === 'tax' ? -e[2] : 0));
+        case 'concord': e = govEffect.concord(); return kind === 'army' ? e[3] : (kind === 'know' ? e[4] : 0);
+    }
+    return 0;
+};
+export function exGovMorale(){
+    if (!global.civic || !global.civic.govern){ return 0; }
+    switch (global.civic.govern.type){
+        case 'tribal': return govEffect.tribal()[0];
+        case 'stratocracy': return -govEffect.stratocracy()[1];
+        case 'meritocracy': return govEffect.meritocracy()[1];
+        case 'concord': return govEffect.concord()[2];
+    }
+    return 0;
 }
 
 function government(govern){
@@ -417,6 +482,27 @@ function drawGovModal(){
         if (global.tech['gov_mage'] && global.civic.govern.type !== 'magocracy'){
             body.append($(`<button class="button gap" data-gov="magocracy" @click="setGov('magocracy')">${loc(`govern_magocracy`)}</button>`));
         }
+        // Expansion 3.0 governments
+        if (global.civic.govern.type !== 'tribal' && !global.race['warlord']){
+            body.append($(`<button class="button gap" data-gov="tribal" @click="setGov('tribal')">${loc(`govern_tribal`)}</button>`));
+        }
+        if (global.tech['govern'] >= 2 && global.civic.govern.type !== 'stratocracy'){
+            body.append($(`<button class="button gap" data-gov="stratocracy" @click="setGov('stratocracy')">${loc(`govern_stratocracy`)}</button>`));
+        }
+        if (global.tech['govern'] >= 2 && global.civic.govern.type !== 'ecotopia' && !global.race['warlord']){
+            body.append($(`<button class="button gap" data-gov="ecotopia" @click="setGov('ecotopia')">${loc(`govern_ecotopia`)}</button>`));
+        }
+        if (global.tech['govern'] >= 3 && global.civic.govern.type !== 'meritocracy' && !global.race['warlord']){
+            body.append($(`<button class="button gap" data-gov="meritocracy" @click="setGov('meritocracy')">${loc(`govern_meritocracy`)}</button>`));
+        }
+        if (global.civic.govern.type !== 'concord' && !global.race['warlord']){
+            if (global.stats['ex3'] && global.stats.ex3.gov_concord){
+                body.append($(`<button class="button gap" data-gov="concord" @click="setGov('concord')">${loc(`govern_concord`)}</button>`));
+            }
+            else if (!(global.race && global.race['divine_trial'])){
+                body.append($(`<button class="button gap" data-gov="concord" @click="buyConcord()">${loc(`govern_concord_unlock`,[1000])}</button>`));
+            }
+        }
         if (global.race['wish'] && global.race['wishStats'] && global.race.wishStats.gov && global.civic.govern.type !== 'dictator'){
             body.append($(`<button class="button gap" data-gov="dictator" @click="setGov('dictator')">${loc(`govern_dictator`)}</button>`));
         }
@@ -426,6 +512,18 @@ function drawGovModal(){
         el: '#govModal',
         data: global.civic['govern'],
         methods: {
+            buyConcord(){
+                if (global.prestige.Harmony && global.prestige.Harmony.count >= 1000){
+                    global.prestige.Harmony.count = +(global.prestige.Harmony.count - 1000).toFixed(2);
+                    if (!global.stats['ex3'] || typeof global.stats.ex3 !== 'object'){ global.stats['ex3'] = {}; }
+                    global.stats.ex3.gov_concord = 1;
+                    messageQueue(loc('govern_concord_bought'),'special',false,['progress']);
+                    this.setGov('concord');
+                }
+                else {
+                    messageQueue(loc('govern_concord_need',[1000]),'warning',false,['progress']);
+                }
+            },
             setGov(g){
                 if (global.civic.govern.rev === 0){
                     let drawTechs = global.genes['governor'] && global.civic.govern.type === 'anarchy';

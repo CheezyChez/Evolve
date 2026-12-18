@@ -3,6 +3,35 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.0`,
+        date: `12/17/2026`,
+        changes: [
+            `Tower of Hell rebuilt: 15 difficulties, each much harder than the last (the first is easy). Beat one to unlock the next, one per run. Floors have several monsters, a Warden every 5 floors and a Lord at the top. Rewards only come when you finish: a drop table of Hell Sigils, Hell Embers (a bonus just for carrying them), Blood Stones, Artifacts, Plasmids, Phage, Dark Energy and Harmony. Every difficulty you beat gives a small perk that grows with your stars. Auto mode keeps training soldiers and sends them in right away.`,
+            `New battle screen: soldiers with guns run around and shoot, monsters and bosses chase them or fire volleys, dash, slam, snipe and summon. Wounded soldiers keep fighting but move and shoot slower. Fights keep going in the background.`,
+            `The Abyss moved to Oblivion: an endless purple raid with lots of enemies per floor. It gives Abyss Shards, a new prestige resource for Void Powers (ARPA). The old Abyss buff buildings were removed.`,
+            `Eclipse Temple: after bribing the Sphinx, research it to open a new Civilization area. Build unkillable golems, clear endless floors and spend Eclipse Stones on upgrades. Floor 50 reveals the Pyramid.`,
+            `The Pyramid: a random maze with branches, dead ends and a guardian in every room. Go back to any cleared room at any time. The Undead Pharaoh waits in the center: beating him unlocks the Pharaoh reset, which gives Pharaoh Relics (more with more stars) to spend at the Altar (ARPA).`,
+            `Permanent Upgrades moved to ARPA → CRISPR: they never reset, work in every universe and cost 60% more per level. New Harmony Crystal upgrades and Tower upgrades (Hell Sigils) too.`,
+            `The Spire is now a top-down map with all your mechs (they can't be destroyed), the floor boss and its terrain hazards. Infernal mechs are cheaper.`,
+            `Christmas event: daily quests, the Frost Tyrant boss fight (endless tiers that get 5x stronger), snowball fights for snow forts, and 6 new permanent prizes with pictures. Candy Canes now come from real play time (1 per minute) instead of population, so they no longer pile up for big empires.`,
+            `5 new governments: Tribal Council, Stratocracy, Meritocracy, Ecotopia, and the Concord (unlock forever with 1,000 Harmony Crystals; stronger than a fully unified Federation).`,
+            `6 new ARPA projects: Frontier Fort (Land Limit, then everywhere after you beat it), Skyscraper (with a Business District you can make deals in), Grand Shipyard, Grand Hotel, Grand Observatory and Colosseum.`,
+            `12 new species: Golemite, Strix, Musteli, Ovine, Froglin, Beetleborn, Mycelid, Thornkin, Krakenite, Emberling, Frostkin and Sprite.`,
+            `Pets: rename your pets, and adopt up to two (12 new animals like foxes, owls, baby dragons and axolotls), each with its own bonus. Strays show up as a random event.`,
+            `About 20 new small random events and 12 new big ones, many of them silly. The original events keep their normal frequency.`,
+            `New skill challenge: Rationed Stars (Land Limit rules, no demolition, half storage and no prestige bonuses).`,
+            `Time Speed no longer speeds up the game clock: resource gains are multiplied and everything else runs faster. Income shows the normal per-second amount, and the top bar shows only the multiplier. Offline accelerated time was removed. This also fixes Time Speed on Chromebooks and the Smelter, Factory, crate and Mining Droid windows at high speed.`,
+            `Lite Mode (Settings): hides pictures and battle drawings on slow computers. Automatic mode turns it on when the game runs slowly. Saves are written less often to use less memory.`,
+            `Works offline: everything, including fonts, is saved in the browser the first time you play online.`,
+            `Apotheosis gives more Plasmids and Phage, plus Harmony Crystals, and more with more stars. Some upgrades now raise minimum morale.`,
+            `Map tab: green grass, dirt roads, and every building drawn as a little building. New zoom controls (−, +, Fit, or Ctrl + mouse wheel); the map starts zoomed out so you can see all of it.`,
+            `Achievements: locked achievements and feats are shown greyed out with a progress bar.`,
+            `Save editor: edit buildings, CRISPR genes, bonus race points and your custom race. Trial of the Gods saves can't be edited (the game also detects outside changes to Trial saves). New save cleaner: makes a code that loads in pmotschmann's original Evolve.`,
+            `The changelog window stays open while your mouse is over it, and it scrolls. The Events, Map and Trial tabs scroll, and the top tabs are evenly spaced.`,
+            `Fixed: the Hell Observation tab didn't always open. Fixed: the Tower tab didn't always appear.`
+        ]
+    },
+    {
         version: `2.1.0`,
         date: `12/16/2026`,
         changes: [

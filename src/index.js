@@ -18,6 +18,8 @@ import { drawTrialTab } from './godstones.js';
 import { drawMapTab } from './civmap.js';
 import { drawEventTab } from './exevent.js';
 import { tspeedMax, tspeedSel, tspeedSet, tspeedBuy, tspeedCosts, tspeedCurrency } from './functions.js';
+import { exHooks } from './expansion2.js';
+import { drawEclipseTab } from './extower.js';
 
 export function mainVue(){
     vBind({
@@ -169,6 +171,17 @@ export function mainVue(){
             },
             tsDesc(){
                 return loc('tspeed_desc');
+            },
+            liteDesc(){
+                return loc('ex3_lite_desc');
+            },
+            liteLabel(){
+                let m = this.s.exLite || 'auto';
+                return loc(m === 'on' ? 'ex3_lite_onopt' : (m === 'off' ? 'ex3_lite_off' : 'ex3_lite_auto'));
+            },
+            liteSet(m){
+                global.settings.exLite = m;
+                exHooks.liteApply && exHooks.liteApply();
             },
             tsCanBuy(){
                 let next = this.tsMax() + 1;
@@ -440,6 +453,12 @@ export function loadTab(tab){
                             <span aria-hidden="true">{{ 'ex_tab_oblivion' | label }}</span>
                         </template>
                     </b-tab-item>
+                    <b-tab-item id="exEclipse" :visible="s.showEclipse">
+                        <template slot="header">
+                            <h2 class="is-sr-only">{{ 'ex3_eclipse_name' | label }}</h2>
+                            <span aria-hidden="true">{{ 'ex3_eclipse_name' | label }}</span>
+                        </template>
+                    </b-tab-item>
                 </b-tabs>`);
                 vBind({
                     el: `#mTabCivil`,
@@ -458,6 +477,7 @@ export function loadTab(tab){
                                 clearElement($(`#tauCeti`));
                                 clearElement($(`#eden`));
                                 clearElement($(`#oblivion`));
+                                clearElement($(`#exEclipse`));
                                 switch (tab){
                                     case 0:
                                         drawCity();
@@ -478,6 +498,9 @@ export function loadTab(tab){
                                     case 8:
                                         renderEdenic();
                                         break;
+                                    case 9:
+                                        drawEclipseTab();
+                                        break;
                                 }
                             }
                             return tab;
@@ -495,6 +518,7 @@ export function loadTab(tab){
                     renderFortress();
                     renderTauCeti();
                     renderEdenic();
+                    if (global.settings.tabLoad || global.settings.spaceTabs === 9){ drawEclipseTab(); }
                 }
                 if (global.race['noexport']){
                     if (global.race['noexport'] === 'Race'){
@@ -860,6 +884,8 @@ export function loadTab(tab){
                         <b-tab-item id="arpaGenetics" :visible="s.arpa.genetics" label="${loc(global.race['artifical'] ? 'tab_arpa_machine' : 'tab_arpa_genetics')}"></b-tab-item>
                         <b-tab-item id="arpaCrispr" :visible="s.arpa.crispr" label="${loc('tab_arpa_crispr')}"></b-tab-item>
                         <b-tab-item id="arpaBlood" :visible="s.arpa.blood" label="${loc('tab_arpa_blood')}"></b-tab-item>
+                        <b-tab-item id="arpaExVoid" :visible="s.arpa.exvoid" label="${loc('ex3_tab_void')}"></b-tab-item>
+                        <b-tab-item id="arpaExAltar" :visible="s.arpa.exaltar" label="${loc('ex3_tab_altar')}"></b-tab-item>
                     </b-tabs>
                 </div>`);
                 vBind({
@@ -877,6 +903,7 @@ export function loadTab(tab){
                 arpa('Genetics');
                 arpa('Crispr');
                 arpa('Blood');
+                if (exHooks.arpaTabs){ exHooks.arpaTabs(); }
             }
             break;
         case 6:
@@ -1483,6 +1510,19 @@ export function index(){
             <span v-else class="has-text-success" style="margin-left: 0.5rem;">{{ 'tspeed_all' | label }}</span>
         </div>
 
+        <div class="exlite" style="margin: 0.5rem 0;">
+            <span :title="liteDesc()">{{ 'ex3_lite' | label }} </span>
+            <b-dropdown hoverable>
+                <button class="button is-primary" slot="trigger">
+                    <span>{{ liteLabel() }}</span>
+                    <i class="fas fa-sort-down"></i>
+                </button>
+                <b-dropdown-item v-on:click="liteSet('auto')">{{ 'ex3_lite_auto' | label }}</b-dropdown-item>
+                <b-dropdown-item v-on:click="liteSet('on')">{{ 'ex3_lite_onopt' | label }}</b-dropdown-item>
+                <b-dropdown-item v-on:click="liteSet('off')">{{ 'ex3_lite_off' | label }}</b-dropdown-item>
+            </b-dropdown>
+        </div>
+
         <b-switch class="setting" v-model="s.pause" @input="unpause"><span class="settings12" aria-label="${loc('settings12')}">{{ 'pause' | label }}</span></b-switch>
         <b-switch class="setting" v-model="s.mKeys"><span class="settings1" aria-label="${loc('settings1')}">{{ 'm_keys' | label }}</span></b-switch>
         <b-switch class="setting" v-model="s.cLabels"><span class="settings5" aria-label="${loc('settings5')}">{{ 'c_cat' | label }}</span></b-switch>
@@ -1550,7 +1590,7 @@ export function index(){
     tabs.append(settings);
 
     // (Hidden Last Tab) Hell Observation Tab
-    let observe = $(`<b-tab-item disabled>
+    let observe = $(`<b-tab-item disabled header-class="ex-hidden-tab">
         <template slot="header"></template>
         <div id="mTabObserve"></div>
     </b-tab-item>`);

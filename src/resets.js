@@ -4,7 +4,7 @@ import { races, planetTraits } from './races.js';
 import { unlockAchieve, unlockFeat, checkAchievements, universeAffix, alevel } from './achieve.js';
 import { trialUnseal } from './functions.js';
 import { perkRank } from './functions.js';
-import { exStarGain } from './expansion2.js';
+import { exStarGain, exHooks, towerHooks } from './expansion2.js';
 
 // Mutual Assured Destruction
 export function warhead(){
@@ -786,6 +786,12 @@ export function apotheosis(){
         global.stats.plasmid += gains.plasmid;
     }
     global.stats.pdebt = gains.pdebt;
+    // Expansion 3.0: Apotheosis also gives Phage and Harmony Crystals
+    global.prestige.Phage.count += gains.phage;
+    global.stats.phage += gains.phage;
+    global.prestige.Harmony.count = +(global.prestige.Harmony.count + gains.harmony).toFixed(2);
+    global.stats.harmony = +(global.stats.harmony + gains.harmony).toFixed(2);
+    if (exHooks.onApotheosis){ exHooks.onApotheosis(); }
 
     if (global.race['warlord']){
         global.prestige.Artifact.count += gains.artifact;
@@ -865,6 +871,16 @@ export function exResetGains(type){
                 supercoiled: 0, harmony: 0,
                 artifact: micro ? 1 : Math.floor(stars) + 2, pdebt: base.pdebt || 0
             };
+        case 'pharaoh': {
+            // Expansion 3.0: the undead Pharaoh's curse. Like Extinction, plus Sun Relics (stars and the Ankh upgrade raise them)
+            let relicMult = 1 + exHooks.permBonus('relics') / 100;
+            return {
+                plasmid: Math.round(base.plasmid * 1.4), phage: Math.round(base.phage * 1.4),
+                supercoiled: Math.round(sc * 1.25), harmony: +(stars * (micro ? 0.3 : 1.2)).toFixed(2),
+                artifact: micro ? 1 : Math.max(1, Math.floor(stars)), pdebt: base.pdebt || 0,
+                relics: Math.round((10 + stars * 6) * relicMult * (micro ? 0.25 : 1))
+            };
+        }
         case 'transcend':
             return {
                 plasmid: base.plasmid, phage: base.phage,
@@ -891,6 +907,10 @@ export function abyssalReset(){
 export function transcendReset(){
     exReset('transcend');
 }
+export function pharaohReset(){
+    exReset('pharaoh');
+}
+towerHooks.pharaohReset = function(){ pharaohReset(); };
 
 function exReset(type){
     clearSavedMessages();
@@ -933,6 +953,12 @@ function exReset(type){
 
     if (type === 'extinction'){
         unlockAchieve('extinction_event');
+    }
+    if (type === 'pharaoh'){
+        if (!global.stats['ex3'] || typeof global.stats.ex3 !== 'object'){ global.stats['ex3'] = {}; }
+        global.stats.ex3.relics = (global.stats.ex3.relics || 0) + (gains.relics || 0);
+        global.stats.ex3.pharaoh = (global.stats.ex3.pharaoh || 0) + 1;
+        unlockAchieve('pharaoh_slayer');
     }
     unlockAchieve(`extinct_${global.race.species}`);
     checkAchievements();
@@ -1511,7 +1537,8 @@ function expansionChallengeCheck(type){
     let done = {
         // barren_soil, red_tape and cramped are completed mid-run by reaching a goal (see expansionGoals in main.js)
         gloom_age: type === 'blackhole',
-        land_limit: type === 'bioseed',
+        land_limit: type === 'bioseed' && !global.race['rationed'],
+        rationed: type === 'bioseed',
         dark_ages: type === 'blackhole',
         doomsday: type === 'ascend' && global.stats.days <= 2000,
         total_collapse: type === 'ascend',

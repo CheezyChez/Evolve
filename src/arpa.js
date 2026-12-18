@@ -8,6 +8,7 @@ import { govActive, defineGovernor } from './governor.js';
 import { highPopAdjust } from './prod.js';
 import { unlockFeat } from './achieve.js';
 import { loc } from './locale.js';
+import { exHooks } from './expansion2.js';
 
 export function arpa(type) {
     switch(type){
@@ -122,6 +123,112 @@ export const arpaProjects = {
             Cement(offset,wiki){ return costMultiplier('land_reclaim', offset, 250000, 1.08, wiki); },
             Iron(offset,wiki){ return costMultiplier('land_reclaim', offset, 200000, 1.08, wiki); },
             Steel(offset,wiki){ return costMultiplier('land_reclaim', offset, 150000, 1.08, wiki); }
+        }
+    },
+    // ---- Expansion 3.0 ARPA projects ----
+    // Frontier Fort: made for the Land Limit challenge (Land and soldiers). Completing Land Limit unlocks it for every run.
+    ex_fort: {
+        title(){ return loc('arpa_projects_ex_fort_title'); },
+        desc(){ return loc('arpa_projects_ex_fort_desc'); },
+        reqs: { military: 3 },
+        condition(){ return global.race['land_limit'] || (global.stats.achieve['land_limit'] && global.stats.achieve.land_limit.l > 0) ? true : false; },
+        grant: 'ex_fort',
+        effect(){
+            let r = global.tech['ex_fort'] || 0;
+            return global.race['land_limit']
+                ? loc('arpa_projects_ex_fort_effect_land',[15, 4, r * 15, r * 4])
+                : loc('arpa_projects_ex_fort_effect',[4, 1, r * 4, r]);
+        },
+        cost: {
+            Money(offset,wiki){ return costMultiplier('ex_fort', offset, 400000, 1.07, wiki); },
+            Stone(offset,wiki){ return costMultiplier('ex_fort', offset, 150000, 1.07, wiki); },
+            Iron(offset,wiki){ return costMultiplier('ex_fort', offset, 80000, 1.07, wiki); },
+            Cement(offset,wiki){ return costMultiplier('ex_fort', offset, 60000, 1.07, wiki); }
+        }
+    },
+    // Skyscraper: a business center. Every floor raises taxes, and it has a Business District with things to do.
+    ex_skyscraper: {
+        title(){ return loc('arpa_projects_ex_skyscraper_title'); },
+        desc(){ return loc('arpa_projects_ex_skyscraper_desc'); },
+        reqs: { banking: 6 },
+        grant: 'ex_skyscraper',
+        effect(){
+            let r = global.tech['ex_skyscraper'] || 0;
+            return loc('arpa_projects_ex_skyscraper_effect',[3, r * 3]);
+        },
+        cost: {
+            Money(offset,wiki){ return costMultiplier('ex_skyscraper', offset, 2000000, 1.07, wiki); },
+            Steel(offset,wiki){ return costMultiplier('ex_skyscraper', offset, 120000, 1.07, wiki); },
+            Cement(offset,wiki){ return costMultiplier('ex_skyscraper', offset, 200000, 1.07, wiki); },
+            Brick(offset,wiki){ return costMultiplier('ex_skyscraper', offset, 40000, 1.07, wiki); }
+        }
+    },
+    // Orbital Shipyard: trade fleets and cargo haulers
+    ex_shipyard: {
+        title(){ return loc('arpa_projects_ex_shipyard_title'); },
+        desc(){ return loc('arpa_projects_ex_shipyard_desc'); },
+        reqs: { space_explore: 2 },
+        grant: 'ex_shipyard',
+        effect(){
+            let r = global.tech['ex_shipyard'] || 0;
+            return loc('arpa_projects_ex_shipyard_effect',[3, 2, r * 3, r * 2]);
+        },
+        cost: {
+            Money(offset,wiki){ return costMultiplier('ex_shipyard', offset, 4000000, 1.07, wiki); },
+            Titanium(offset,wiki){ return costMultiplier('ex_shipyard', offset, 100000, 1.07, wiki); },
+            Alloy(offset,wiki){ return costMultiplier('ex_shipyard', offset, 60000, 1.07, wiki); },
+            Polymer(offset,wiki){ return costMultiplier('ex_shipyard', offset, 50000, 1.07, wiki); }
+        }
+    },
+    // Grand Hotel: tourists bring money and good moods
+    ex_hotel: {
+        title(){ return loc('arpa_projects_ex_hotel_title'); },
+        desc(){ return loc('arpa_projects_ex_hotel_desc'); },
+        reqs: { theatre: 2 },
+        grant: 'ex_hotel',
+        effect(){
+            let r = global.tech['ex_hotel'] || 0;
+            return loc('arpa_projects_ex_hotel_effect',[2, 1, r * 2, Math.min(r, 15), 15]);
+        },
+        cost: {
+            Money(offset,wiki){ return costMultiplier('ex_hotel', offset, 1500000, 1.07, wiki); },
+            Plywood(offset,wiki){ return costMultiplier('ex_hotel', offset, 30000, 1.07, wiki); },
+            Brick(offset,wiki){ return costMultiplier('ex_hotel', offset, 30000, 1.07, wiki); },
+            Furs(offset,wiki){ return costMultiplier('ex_hotel', offset, 60000, 1.07, wiki); }
+        }
+    },
+    // Grand Observatory: scholars from everywhere make research cheaper
+    ex_observatory: {
+        title(){ return loc('arpa_projects_ex_observatory_title'); },
+        desc(){ return loc('arpa_projects_ex_observatory_desc'); },
+        reqs: { high_tech: 7 },
+        grant: 'ex_observatory',
+        effect(){
+            let r = global.tech['ex_observatory'] || 0;
+            return loc('arpa_projects_ex_observatory_effect',[1, Math.min(r, 20), 20]);
+        },
+        cost: {
+            Money(offset,wiki){ return costMultiplier('ex_observatory', offset, 3000000, 1.08, wiki); },
+            Knowledge(offset,wiki){ return costMultiplier('ex_observatory', offset, 400000, 1.08, wiki); },
+            Alloy(offset,wiki){ return costMultiplier('ex_observatory', offset, 40000, 1.08, wiki); },
+            Iridium(offset,wiki){ return costMultiplier('ex_observatory', offset, 20000, 1.08, wiki); }
+        }
+    },
+    // Colosseum: games that keep spirits (and soldiers) up
+    ex_colosseum: {
+        title(){ return loc('arpa_projects_ex_colosseum_title'); },
+        desc(){ return loc('arpa_projects_ex_colosseum_desc'); },
+        reqs: { military: 5 },
+        grant: 'ex_colosseum',
+        effect(){
+            let r = global.tech['ex_colosseum'] || 0;
+            return loc('arpa_projects_ex_colosseum_effect',[2, 1, r * 2, Math.min(r, 10), 10]);
+        },
+        cost: {
+            Money(offset,wiki){ return costMultiplier('ex_colosseum', offset, 1200000, 1.07, wiki); },
+            Stone(offset,wiki){ return costMultiplier('ex_colosseum', offset, 300000, 1.07, wiki); },
+            Cement(offset,wiki){ return costMultiplier('ex_colosseum', offset, 150000, 1.07, wiki); },
+            Steel(offset,wiki){ return costMultiplier('ex_colosseum', offset, 50000, 1.07, wiki); }
         }
     },
     tp_depot: {
@@ -1765,6 +1872,7 @@ function physics(){
         Object.keys(arpaProjects).forEach(function (project){
             addProject(parent,project);
         });
+        if (exHooks.arpaPhysics){ exHooks.arpaPhysics(parent); }
     }
 }
 
@@ -2428,6 +2536,7 @@ function crispr(){
         $('#arpaCrispr').append(`<div class="has-text-warning">${loc('arpa_crispr_desc')}</div>`);
         $('#arpaCrispr').append('<div id="genes"></div>');
         drawGenes();
+        if (exHooks.crispr){ exHooks.crispr($('#arpaCrispr')); }
     }
 }
 

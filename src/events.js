@@ -992,7 +992,7 @@ export const events = {
             if (global.race['pet']){
                 global.race.pet.event += Math.rand(300,600);
                 let interaction = Math.rand(0,10);
-                return loc(`event_${global.race.pet.type}_interaction${interaction}`,[loc(`event_${global.race.pet.type}_name${global.race.pet.name}`)]);
+                return loc(`event_${global.race.pet.type}_interaction${interaction}`,[(global.race.pet.custom || loc(`event_${global.race.pet.type}_name${global.race.pet.name}`))]);
             }
             else {
                 let pet = global.race['catnip'] && global.race['catnip'] >= 1 ? 'cat' : (global.race['anise'] && global.race['anise'] >= 1 ? 'dog' : (Math.rand(0,2) === 0 ? 'cat' : 'dog'));
@@ -1003,7 +1003,7 @@ export const events = {
                     pet: 0
                 };
                 drawPet();
-                return loc(`event_pet_${global.race.pet.type}`,[loc(`event_${global.race.pet.type}_name${global.race.pet.name}`)]);
+                return loc(`event_pet_${global.race.pet.type}`,[(global.race.pet.custom || loc(`event_${global.race.pet.type}_name${global.race.pet.name}`))]);
             }
         }
     },

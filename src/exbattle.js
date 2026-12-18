@@ -11,14 +11,11 @@ import { armyRating, soldierDeath, garrisonSize } from './civics.js';
 import { exHooks } from './expansion2.js';
 
 export const exModes = {
-    tower:    { store: 'portal', unit: 'soldier', max: 100, hpBase: 900, growth: 1.075, lethal: 0.4, bonus: { army: 0.5, storage: 0.25 },
-                unlock(){ return global.tech['hell_tower'] >= 1; } },
     conquest: { store: 'eden', unit: 'soldier', max: 0, hpBase: 150000, growth: 1.07, lethal: 0.35, bonus: { tax: 1, army: 0.5 }, record: 'ex_best_conquest',
                 unlock(){ return global.tech['conquest'] >= 1; } },
     ascent:   { store: 'eden', unit: 'champion', max: 0, hpBase: 25000, growth: 1.055, lethal: 0.3, bonus: { food: 1, growth: 1 }, record: 'ex_best_ascent',
-                unlock(){ return global.tech['bloom'] >= 1; } },
-    void:     { store: 'eden', unit: 'construct', max: 0, hpBase: 50000, growth: 1.055, lethal: 0.35, bonus: { storage: 1, tax: 1 }, record: 'ex_best_void',
-                unlock(){ return global.tech['descent'] >= 1; } }
+                unlock(){ return global.tech['bloom'] >= 1; } }
+    // Expansion 3.0: the Tower of Hell and the Abyss (which replaced the Endless Void) are fought in extower.js
 };
 
 // Summoned units: cost per unit, base strength per unit, which buildings make them stronger / produce them daily

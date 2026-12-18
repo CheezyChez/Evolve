@@ -1,0 +1,970 @@
+// Expansion 3.0 battle content, all fought in the top-down arena (exarena.js):
+//  - Tower of Hell: 15 difficulties, one completion per run, rewards (prestige) only when you finish
+//  - The Abyss (Oblivion): an endless purple raid, every floor gives Abyss Shards (Void Powers)
+//  - Eclipse Temple (after bribing the Sphinx): unkillable golems climb endless floors for Eclipse Stones
+//  - The Pyramid (after Eclipse floor 50): a random maze with an undead Pharaoh in the middle (a new reset)
+//  - The Spire: a top-down map of your mechs fighting the floor guardian
+import { global } from './vars.js';
+import { loc } from './locale.js';
+import { vBind, messageQueue } from './functions.js';
+import { armyRating } from './civics.js';
+import { exFreeSoldiers } from './exbattle.js';
+import { exHooks, exStarGain, towerHooks } from './expansion2.js';
+import { ex3, exLevel, exPermBonus } from './experm.js';
+import { arenaCreate, arenaGet, arenaRemove, arenaAddAllies, arenaAddEnemies, arenaAlive, arenaHp, arenaWounded,
+    arenaMount, arenaTerrain, arenaBanner, arenaClearSide, W, H } from './exarena.js';
+
+// Late-bound hooks (set by portal.js / achieve.js / resets.js so this file doesn't import them)
+export { towerHooks };
+
+function stars(){ return Math.max(1, towerHooks.alevel() || 1); }
+function rand(a, b){ return a + Math.random() * (b - a); }
+function fmt(v){
+    v = Math.round(v || 0);
+    if (v >= 1e12){ return (v / 1e12).toFixed(2) + 'T'; }
+    if (v >= 1e9){ return (v / 1e9).toFixed(2) + 'B'; }
+    if (v >= 1e6){ return (v / 1e6).toFixed(2) + 'M'; }
+    return v.toLocaleString();
+}
+
+// ------------------------------------------------------------------ soldiers
+function perSoldier(){
+    if (!global.civic || !global.civic.garrison){ return 1; }
+    return Math.max(1, armyRating(100, 'army', 0) / 100);
+}
+function soldierStats(mode){
+    let rating = perSoldier();
+    let dmgUp = 1 + exPermBonus(mode === 'abyss' ? 'abyss_dmg' : 'tower_dmg') / 100;
+    let hpUp = 1 + exPermBonus(mode === 'abyss' ? 'abyss_hp' : 'tower_hp') / 100;
+    let spd = 1 + exPermBonus('tower_speed') / 100;
+    return {
+        power: rating * dmgUp, hp: 100 * (1 + 0.5 * Math.log(1 + rating)) * hpUp,
+        rate: 1.2 * spd, range: 34, speed: 14 * spd, kind: 'soldier', ai: 'kite'
+    };
+}
+function deploy(st, n){
+    n = Math.floor(Math.min(Number(n) || 0, exFreeSoldiers()));
+    if (n <= 0){ return 0; }
+    global.civic.garrison.workers -= n;
+    st.deployed += n;
+    return n;
+}
+// Survivors go home (wounded ones arrive wounded)
+function recall(st, a){
+    let back = st.deployed;
+    let wounded = a ? Math.min(back, arenaWounded(a)) : 0;
+    if (back > 0 && global.civic && global.civic.garrison){
+        global.civic.garrison.workers += back;
+        global.civic.garrison.wounded = Math.min(global.civic.garrison.workers, (global.civic.garrison.wounded || 0) + wounded);
+    }
+    st.deployed = 0;
+}
+function soldierLost(st, n){
+    n = Math.min(n, st.deployed);
+    st.deployed -= n;
+    let saved = Math.round(n * Math.min(0.6, exPermBonus('tower_save') / 100));
+    let died = n - saved;
+    if (saved > 0 && global.civic && global.civic.garrison){
+        global.civic.garrison.workers += saved;
+        global.civic.garrison.wounded = Math.min(global.civic.garrison.workers, (global.civic.garrison.wounded || 0) + saved);
+    }
+    global.stats.died += died;
+    global.stats['ex_battle_dead'] = (global.stats['ex_battle_dead'] || 0) + died;
+}
+
+// ------------------------------------------------------------------ enemy roster
+const roster = {
+    imp:    { ai: 'ranged', range: 40, rate: 0.7, speed: 9,  hp: 1,   dmg: 1,   r: 3 },
+    hound:  { ai: 'melee',  range: 4,  rate: 1.4, speed: 26, hp: 0.7, dmg: 0.6, r: 2.6 },
+    brute:  { ai: 'melee',  range: 4,  rate: 0.6, speed: 7,  hp: 3,   dmg: 2.2, r: 4.2, special: 'slam' },
+    wraith: { ai: 'ranged', range: 60, rate: 0.4, speed: 11, hp: 0.8, dmg: 1.5, r: 3, special: 'snipe' },
+    shade:  { ai: 'ranged', range: 45, rate: 0.8, speed: 12, hp: 0.9, dmg: 1,   r: 3 },
+    stalker:{ ai: 'melee',  range: 4,  rate: 1.6, speed: 30, hp: 0.7, dmg: 0.7, r: 2.6 },
+    mummy:  { ai: 'melee',  range: 4,  rate: 0.8, speed: 8,  hp: 1.6, dmg: 1.2, r: 3.2 },
+    scarab: { ai: 'melee',  range: 4,  rate: 1.5, speed: 20, hp: 0.6, dmg: 0.6, r: 2.4 }
+};
+function spawnFoes(a, kinds, count, hp, dmg){
+    for (let i = 0; i < count; i++){
+        let k = kinds[i % kinds.length];
+        let r = roster[k];
+        arenaAddEnemies(a, { n: 1, kind: k, ai: r.ai, range: r.range, rate: r.rate, speed: r.speed, hp: hp * r.hp, power: dmg * r.dmg, r: r.r, special: r.special || null });
+    }
+}
+function spawnBoss(a, opts){
+    arenaAddEnemies(a, Object.assign({ n: 1, boss: true, r: 7, spawn: 'right' }, opts));
+}
+
+// ------------------------------------------------------------------ Tower of Hell
+export const towerMax = 15;
+export function towerFloors(d){ return 8 + d * 2; }
+function towerEnemyHp(d, f){ return 350 * (2.3 ** (d - 1)) * (1.07 ** (f - 1)); }
+function towerEnemyDmg(d, f){ return 18 * (1.3 ** (d - 1)) * (1.03 ** (f - 1)); }
+
+export function towerState(){
+    if (!global.portal){ return null; }
+    if (!global.portal['ex_toh'] || typeof global.portal.ex_toh !== 'object'){
+        global.portal['ex_toh'] = { diff: 0, floor: 0, deployed: 0, done: 0, auto: true, send: 50, pick: 1, log: '' };
+    }
+    let st = global.portal.ex_toh;
+    ['diff','floor','deployed','done','send','pick'].forEach(function(k){ if (typeof st[k] !== 'number'){ st[k] = 0; } });
+    if (!st.pick){ st.pick = 1; }
+    return st;
+}
+export function towerUnlocked(d){
+    return global.tech['hell_tower'] >= 1 && (d === 1 || ex3().toh_best >= d - 1);
+}
+export function towerStart(d){
+    let st = towerState();
+    if (!st || st.diff || st.done || !towerUnlocked(d)){ return false; }
+    st.diff = d; st.floor = 1; st.log = '';
+    startTowerArena(st);
+    return true;
+}
+function startTowerArena(st){
+    let a = arenaCreate('tower', {
+        theme: 'tower', title: loc('ex3_toh_title',[st.diff, st.floor, towerFloors(st.diff)]),
+        terrain: arenaTerrain('tower', st.diff * 131 + st.floor, { n: 6 }),
+        onUnitLost(side, n){ if (side === 'ally'){ soldierLost(st, n); } },
+        onStep: towerStep
+    });
+    spawnTowerFloor(a, st);
+    if (st.deployed > 0){
+        // soldiers already in the tower (after loading a save) come back in
+        arenaAddAllies(a, Object.assign({ n: st.deployed }, soldierStats('tower')));
+    }
+    return a;
+}
+function spawnTowerFloor(a, st){
+    let d = st.diff, f = st.floor;
+    let hp = towerEnemyHp(d, f), dmg = towerEnemyDmg(d, f);
+    let count = Math.min(14, 3 + Math.floor(f / 3) + Math.floor(d / 3));
+    let last = f >= towerFloors(d);
+    let boss = f % 5 === 0 || last;
+    spawnFoes(a, f % 2 ? ['imp','hound','imp','brute','wraith'] : ['hound','imp','wraith','hound','brute'], boss ? Math.max(2, count - 3) : count, hp, dmg);
+    if (boss){
+        let ranged = (f / 5) % 2 === 1 || last;
+        spawnBoss(a, {
+            kind: 'demon', label: loc(last ? `ex3_toh_lord${d}` : 'ex3_toh_warden'),
+            ai: ranged ? 'ranged' : 'melee', range: ranged ? 55 : 5, rate: ranged ? 0.8 : 1.1, speed: ranged ? 8 : 16,
+            hp: hp * (last ? 30 : 12), power: dmg * 2.5, special: ranged ? ['volley','snipe','volley'] : ['dash','slam','dash']
+        });
+    }
+    a.title = loc('ex3_toh_title',[d, f, towerFloors(d)]);
+    arenaBanner(a, boss ? loc(last ? 'ex3_toh_banner_lord' : 'ex3_toh_banner_boss') : loc('ex3_floor_n',[f]), 2);
+}
+function towerStep(a, dt){
+    let st = towerState();
+    if (!st || !st.diff){ return; }
+    autoReinforce(a, st, 'tower', dt);
+    if (a.pause > 0){ return; }
+    if (arenaAlive(a, 'enemy') === 0){
+        if (st.floor >= towerFloors(st.diff)){
+            towerComplete(a, st);
+            return;
+        }
+        st.floor++;
+        a.pause = 1.5;
+        spawnTowerFloor(a, st);
+    }
+    a.sub = loc('ex3_arena_sub',[fmt(arenaAlive(a, 'ally')), fmt(arenaAlive(a, 'enemy'))]);
+}
+function autoReinforce(a, st, mode, dt){
+    st._t = (st._t || 0) + dt;
+    if (st.auto && st._t >= 1){
+        st._t = 0;
+        let n = deploy(st, exFreeSoldiers());
+        if (n > 0){ arenaAddAllies(a, Object.assign({ n: n }, soldierStats(mode))); }
+    }
+}
+export function towerSend(n){
+    let st = towerState();
+    if (!st || !st.diff){ return 0; }
+    let a = arenaGet('tower') || startTowerArena(st);
+    let sent = deploy(st, n);
+    if (sent > 0){ arenaAddAllies(a, Object.assign({ n: sent }, soldierStats('tower'))); }
+    return sent;
+}
+export function towerRetreat(){
+    let st = towerState();
+    if (!st || !st.diff){ return; }
+    let a = arenaGet('tower');
+    recall(st, a);
+    if (a){ arenaClearSide(a, 'ally'); }
+}
+export function towerAbandon(){
+    let st = towerState();
+    if (!st || !st.diff){ return; }
+    towerRetreat();
+    arenaRemove('tower');
+    st.done = st.diff; st.diff = 0; st.floor = 0;
+    st.log = loc('ex3_toh_abandoned');
+}
+
+// Reward table: rolled when a difficulty is completed (nothing is given for single floors)
+const towerDrops = [
+    { k: 'sigils',   w: 30, amt(d){ return Math.round(rand(4, 10) * d); } },
+    { k: 'embers',   w: 22, amt(d){ return Math.round(rand(1, 4) * d); } },
+    { k: 'blood',    w: 14, amt(d){ return Math.round(rand(5, 15) * d); } },
+    { k: 'artifact', w: 5,  amt(d){ return 1 + Math.floor(d / 6); } },
+    { k: 'plasmid',  w: 10, amt(d){ return Math.round(rand(20, 60) * d * d); } },
+    { k: 'phage',    w: 8,  amt(d){ return Math.round(rand(5, 15) * d); } },
+    { k: 'dark',     w: 4,  amt(d){ return +(rand(0.05, 0.2) * d).toFixed(2); } },
+    { k: 'harmony',  w: 3,  amt(d){ return +(rand(0.2, 0.6) * d).toFixed(2); } }
+];
+export function towerDropTable(){ return towerDrops; }
+function grant(k, n){
+    let s = ex3();
+    let anti = global.race.universe === 'antimatter';
+    switch (k){
+        case 'sigils': s.sigils += n; break;
+        case 'embers': s.embers += n; break;
+        case 'blood': if (global.prestige['Blood_Stone']){ global.prestige.Blood_Stone.count += n; global.stats.blood = (global.stats.blood || 0) + n; } break;
+        case 'artifact': global.prestige.Artifact.count += n; global.stats.artifact = (global.stats.artifact || 0) + n; break;
+        case 'plasmid': if (anti){ global.prestige.AntiPlasmid.count += n; global.stats.antiplasmid += n; } else { global.prestige.Plasmid.count += n; global.stats.plasmid += n; } break;
+        case 'phage': global.prestige.Phage.count += n; global.stats.phage += n; break;
+        case 'dark': global.prestige.Dark.count = +(global.prestige.Dark.count + n).toFixed(3); global.stats.dark = +((global.stats.dark || 0) + n).toFixed(3); break;
+        case 'harmony': global.prestige.Harmony.count = +(global.prestige.Harmony.count + n).toFixed(2); global.stats.harmony = +((global.stats.harmony || 0) + n).toFixed(2); break;
+        case 'shards': s.shards += n; break;
+    }
+}
+function towerComplete(a, st){
+    let d = st.diff;
+    let s = ex3();
+    let star = stars();
+    let mult = (1 + exPermBonus('tower_loot') / 100) * (1 + 0.05 * (star - 1));
+    let got = { sigils: Math.round(5 * d * mult) };
+    let rolls = 3 + Math.ceil(d / 2);
+    let total = towerDrops.reduce((t, x) => t + x.w, 0);
+    for (let i = 0; i < rolls; i++){
+        let r = Math.random() * total;
+        let pick = towerDrops[0];
+        for (let j = 0; j < towerDrops.length; j++){ r -= towerDrops[j].w; if (r <= 0){ pick = towerDrops[j]; break; } }
+        let amt = pick.amt(d) * mult;
+        amt = pick.k === 'dark' || pick.k === 'harmony' ? +amt.toFixed(2) : Math.max(1, Math.round(amt));
+        got[pick.k] = +((got[pick.k] || 0) + amt).toFixed(2);
+    }
+    Object.keys(got).forEach(k => grant(k, got[k]));
+    s.toh_best = Math.max(s.toh_best, d);
+    s.toh_runs++;
+    s.toh_perk[d] = Math.max(s.toh_perk[d] || 0, star);
+    global.stats['ex_tower'] = (global.stats['ex_tower'] || 0) + 1;
+    if (d >= 5){ towerHooks.unlockAchieve('tower_conqueror'); }
+    if (d >= towerMax){ towerHooks.unlockAchieve('tower_master15'); }
+    let list = Object.keys(got).map(k => `${got[k].toLocaleString()} ${loc(`ex3_drop_${k}`)}`).join(', ');
+    st.log = loc('ex3_toh_complete',[d, list]);
+    messageQueue(st.log,'special',false,['progress','hell']);
+    recall(st, a);
+    arenaRemove('tower');
+    st.done = d; st.diff = 0; st.floor = 0;
+    if (towerHooks.render){ setTimeout(towerHooks.render, 500); }
+}
+
+// ------------------------------------------------------------------ The Abyss (Oblivion)
+function abyssHp(f){ return 4e5 * (1.11 ** (f - 1)); }
+function abyssDmg(f){ return 300 * (1.05 ** (f - 1)); }
+export function abyssState(){
+    if (!global.eden){ return null; }
+    if (!global.eden['ex_abyss'] || typeof global.eden.ex_abyss !== 'object'){
+        global.eden['ex_abyss'] = { floor: 0, deployed: 0, auto: true, send: 100, active: 0, log: '' };
+    }
+    let st = global.eden.ex_abyss;
+    ['floor','deployed','send','active'].forEach(function(k){ if (typeof st[k] !== 'number'){ st[k] = 0; } });
+    return st;
+}
+export function abyssUnlocked(){ return global.tech['descent'] >= 1; }
+function startAbyssArena(st){
+    let f = st.floor + 1;
+    let a = arenaCreate('abyss', {
+        theme: 'abyss', title: loc('ex3_abyss_title',[f]),
+        terrain: arenaTerrain('abyss', f * 97 + 13, { n: 7, extra: [{ t: 'void', x: W / 2 + rand(-20, 20), y: rand(20, H - 20), r: 5, power: 1.5 }] }),
+        onUnitLost(side, n){ if (side === 'ally'){ soldierLost(st, n); } },
+        onStep: abyssStep
+    });
+    spawnAbyssFloor(a, st);
+    if (st.deployed > 0){ arenaAddAllies(a, Object.assign({ n: st.deployed }, soldierStats('abyss'))); }
+    return a;
+}
+function spawnAbyssFloor(a, st){
+    let f = st.floor + 1;
+    let hp = abyssHp(f), dmg = abyssDmg(f);
+    let count = Math.min(16, 4 + Math.floor(f / 4));
+    let boss = f % 10 === 0;
+    spawnFoes(a, ['shade','stalker','wraith','shade','brute'], boss ? count - 4 : count, hp, dmg);
+    if (boss){
+        spawnBoss(a, { kind: 'demon', label: loc('ex3_abyss_boss'), ai: 'ranged', range: 55, rate: 0.9, speed: 10, hp: hp * 18, power: dmg * 3, special: ['volley','snipe','summon'], color: '#3b0a52' });
+    }
+    a.title = loc('ex3_abyss_title',[f]);
+    arenaBanner(a, boss ? loc('ex3_abyss_banner_boss') : loc('ex3_floor_n',[f]), 1.6);
+}
+function abyssStep(a, dt){
+    let st = abyssState();
+    if (!st || !st.active){ return; }
+    autoReinforce(a, st, 'abyss', dt);
+    if (a.pause > 0){ return; }
+    if (arenaAlive(a, 'enemy') === 0){
+        st.floor++;
+        let gain = Math.max(1, Math.round((1 + Math.floor(st.floor / 8)) * (1 + exPermBonus('shards') / 100) * (1 + 0.1 * (stars() - 1))));
+        grant('shards', gain);
+        let s = ex3();
+        s.abyss_best = Math.max(s.abyss_best, st.floor);
+        if (st.floor >= 100){ towerHooks.unlockAchieve('abyss_diver'); }
+        global.stats['ex_best_void'] = Math.max(global.stats['ex_best_void'] || 0, st.floor);
+        st.log = loc('ex3_abyss_cleared',[st.floor, gain]);
+        if (global.settings.arpa && !global.settings.arpa['exvoid']){ global.settings.arpa['exvoid'] = true; }
+        a.pause = 1.2;
+        spawnAbyssFloor(a, st);
+    }
+    a.sub = loc('ex3_arena_sub',[fmt(arenaAlive(a, 'ally')), fmt(arenaAlive(a, 'enemy'))]);
+}
+export function abyssEnter(){
+    let st = abyssState();
+    if (!st || !abyssUnlocked()){ return; }
+    st.active = 1;
+    if (!arenaGet('abyss')){ startAbyssArena(st); }
+}
+export function abyssSend(n){
+    let st = abyssState();
+    if (!st || !abyssUnlocked()){ return 0; }
+    abyssEnter();
+    let sent = deploy(st, n);
+    if (sent > 0){ arenaAddAllies(arenaGet('abyss'), Object.assign({ n: sent }, soldierStats('abyss'))); }
+    return sent;
+}
+export function abyssLeave(){
+    let st = abyssState();
+    if (!st){ return; }
+    let a = arenaGet('abyss');
+    recall(st, a);
+    arenaRemove('abyss');
+    st.active = 0;
+}
+
+// ------------------------------------------------------------------ Eclipse Temple
+export function eclipseState(){
+    if (!global.portal){ return null; }
+    if (!global.portal['ex_eclipse'] || typeof global.portal.ex_eclipse !== 'object'){
+        global.portal['ex_eclipse'] = { floor: 0, golems: 0, stones: 0, up: {}, active: 0, buy: 1, pyr: null, log: '' };
+    }
+    let st = global.portal.ex_eclipse;
+    ['floor','golems','stones','active','buy'].forEach(function(k){ if (typeof st[k] !== 'number'){ st[k] = 0; } });
+    if (!st.up || typeof st.up !== 'object'){ st.up = {}; }
+    if (!st.buy){ st.buy = 1; }
+    return st;
+}
+export function eclipseVisible(){ return global.tech['sphinx_bribe'] >= 1 && !global.race['warlord'] ? true : false; }
+export function eclipseUncovered(){ return global.tech['eclipse'] >= 1 ? true : false; }
+
+export const golemCost = { Money: 60000000, Adamantite: 600000, Infernite: 25000 };
+export function golemPrice(i){
+    let st = eclipseState();
+    let n = st.golems + (i || 0);
+    let c = {};
+    Object.keys(golemCost).forEach(r => c[r] = Math.round(golemCost[r] * (1.12 ** n)));
+    return c;
+}
+export function golemBuy(n){
+    let st = eclipseState();
+    let made = 0;
+    for (let i = 0; i < n; i++){
+        let c = golemPrice();
+        if (!Object.keys(c).every(r => global.resource[r] && global.resource[r].amount >= c[r])){ break; }
+        Object.keys(c).forEach(r => global.resource[r].amount -= c[r]);
+        st.golems++; made++;
+    }
+    if (made > 0){
+        let a = arenaGet('eclipse');
+        if (a){ arenaAddAllies(a, Object.assign({ n: made }, golemStats())); }
+    }
+    return made;
+}
+// Eclipse Stone upgrades (this run only)
+export const eclipseUps = {
+    ec_might:  { kind: 'golem_run', val: 25, base: 5 },
+    ec_haste:  { kind: 'golem_rate', val: 10, base: 8, max: 10 },
+    ec_dawn:   { kind: 'food', val: 5, base: 4 },
+    ec_gold:   { kind: 'tax', val: 5, base: 4 },
+    ec_vault:  { kind: 'storage', val: 5, base: 4 },
+    ec_scroll: { kind: 'know', val: 3, base: 6, max: 10 }
+};
+export function eclipseUpCost(k){
+    let st = eclipseState();
+    return Math.round(eclipseUps[k].base * (1.6 ** (st.up[k] || 0)));
+}
+export function eclipseUpBuy(k){
+    let st = eclipseState();
+    let it = eclipseUps[k];
+    if (it.max && (st.up[k] || 0) >= it.max){ return false; }
+    let c = eclipseUpCost(k);
+    if (st.stones < c){ return false; }
+    st.stones -= c;
+    st.up[k] = (st.up[k] || 0) + 1;
+    let a = arenaGet('eclipse');
+    if (a){ a.units.forEach(function(u){ if (u.side === 'ally'){ let g = golemStats(); u.power = g.power; u.rate = g.rate; } }); }
+    return true;
+}
+export function eclipseBonus(kind){
+    if (!global.portal || !global.portal['ex_eclipse']){ return 0; }
+    let st = global.portal.ex_eclipse;
+    let total = 0;
+    Object.keys(eclipseUps).forEach(function(k){
+        if (eclipseUps[k].kind === kind){ total += (st.up[k] || 0) * eclipseUps[k].val; }
+    });
+    return total;
+}
+function golemStats(){
+    let st = eclipseState();
+    let power = 2e5 * (1 + exPermBonus('golem') / 100) * (1 + eclipseBonus('golem_run') / 100);
+    return { power: power, hp: 1e9, rate: 0.9 * (1 + eclipseBonus('golem_rate') / 100), range: 26, speed: 9, kind: 'golem', ai: 'kite', immortal: true, r: 3.2 };
+}
+function eclipseHp(f){ return 6e5 * (1.13 ** (f - 1)); }
+function startEclipseArena(st){
+    let a = arenaCreate('eclipse', {
+        theme: 'eclipse', title: loc('ex3_eclipse_title',[st.floor + 1]), indestructible: true,
+        terrain: arenaTerrain('eclipse', st.floor * 71 + 5, { n: 7 }),
+        onStep: eclipseStep
+    });
+    if (st.golems > 0){ arenaAddAllies(a, Object.assign({ n: st.golems }, golemStats())); }
+    spawnEclipseFloor(a, st);
+    return a;
+}
+function spawnEclipseFloor(a, st){
+    let f = st.floor + 1;
+    let hp = eclipseHp(f), dmg = 100 * (1.05 ** f);
+    let count = Math.min(12, 3 + Math.floor(f / 5));
+    let boss = f % 10 === 0;
+    spawnFoes(a, ['mummy','scarab','scarab','wraith'], boss ? count - 3 : count, hp, dmg);
+    if (boss){ spawnBoss(a, { kind: 'brute', label: loc('ex3_eclipse_boss'), ai: 'melee', range: 5, rate: 0.7, speed: 8, hp: hp * 15, power: dmg * 3, special: ['slam','dash'], color: '#8a6d3b', r: 8 }); }
+    a.title = loc('ex3_eclipse_title',[f]);
+    arenaBanner(a, boss ? loc('ex3_eclipse_banner_boss') : loc('ex3_floor_n',[f]), 1.5);
+}
+function eclipseStep(a, dt){
+    let st = eclipseState();
+    if (!st || !st.active){ return; }
+    if (a.pause > 0){ return; }
+    if (arenaAlive(a, 'enemy') === 0){
+        st.floor++;
+        let gain = 1 + Math.floor(st.floor / 10);
+        st.stones += gain;
+        let s = ex3();
+        s.eclipse_best = Math.max(s.eclipse_best, st.floor);
+        if (st.floor === 50){
+            messageQueue(loc('ex3_pyramid_found'),'special',false,['progress','hell']);
+            if (towerHooks.renderEclipse){ setTimeout(towerHooks.renderEclipse, 200); }
+        }
+        a.pause = 1.2;
+        spawnEclipseFloor(a, st);
+    }
+    a.sub = loc('ex3_eclipse_sub',[st.golems, fmt(st.stones)]);
+}
+export function eclipseStart(){
+    let st = eclipseState();
+    if (!eclipseUncovered() || st.golems <= 0){ return; }
+    st.active = 1;
+    if (!arenaGet('eclipse')){ startEclipseArena(st); }
+}
+
+// ------------------------------------------------------------------ The Pyramid (random maze)
+function genMaze(seed){
+    let s = seed || 1;
+    function sr(){ s = (s * 9301 + 49297) % 233280; return s / 233280; }
+    let nodes = [{ id: 0, parent: -1, depth: 0, kind: 'entrance', kids: [], cleared: true, x: 0.5, y: 0.95 }];
+    let depth = 6 + Math.floor(sr() * 3);
+    let cur = 0;
+    for (let d = 1; d <= depth; d++){
+        // the right way on, plus 1-2 wrong ways that end in dead ends
+        let branches = 2 + (sr() < 0.45 ? 1 : 0);
+        let right = Math.floor(sr() * branches);
+        let next = -1;
+        for (let b = 0; b < branches; b++){
+            let id = nodes.length;
+            let isRight = b === right;
+            nodes.push({ id: id, parent: cur, depth: d, kind: isRight ? (d === depth ? 'center' : 'hall') : 'branch', kids: [], cleared: false });
+            nodes[cur].kids.push(id);
+            if (isRight){ next = id; }
+            else {
+                // dead-end corridor 1-2 rooms long (the last room has some treasure)
+                let len = 1 + Math.floor(sr() * 2);
+                let p = id;
+                for (let k = 1; k <= len; k++){
+                    let did = nodes.length;
+                    nodes.push({ id: did, parent: p, depth: d + k, kind: k === len ? 'dead' : 'branch', kids: [], cleared: false });
+                    nodes[p].kids.push(did);
+                    p = did;
+                }
+            }
+        }
+        cur = next;
+    }
+    return { nodes: nodes, at: 0, depth: depth };
+}
+export function pyramidState(){
+    let st = eclipseState();
+    if (!st){ return null; }
+    if (st.floor < 50 && !st.pyr){ return null; }
+    if (!st.pyr){ st.pyr = genMaze(Math.floor(Math.random() * 200000) + 1); }
+    return st.pyr;
+}
+function nodeHp(n, p){
+    let base = 3e6 * (1.55 ** n.depth);
+    return n.kind === 'center' ? base * 3 : (n.kind === 'dead' ? base * 0.6 : base);
+}
+export function pyramidMove(id){
+    let p = pyramidState();
+    if (!p || arenaGet('pyramid')){ return false; }
+    let cur = p.nodes[p.at];
+    let n = p.nodes[id];
+    if (!n){ return false; }
+    // you can step to a room next to where you are, or go back to any room you've already cleared
+    let adjacent = cur.kids.includes(id) || cur.parent === id;
+    if (!adjacent && !n.cleared){ return false; }
+    p.at = id;
+    if (!n.cleared){ startPyramidFight(p, n); }
+    return true;
+}
+function startPyramidFight(p, n){
+    let st = eclipseState();
+    let a = arenaCreate('pyramid', {
+        theme: 'pyramid', title: loc(n.kind === 'center' ? 'ex3_pyr_center' : 'ex3_pyr_room',[n.depth]), indestructible: true,
+        terrain: arenaTerrain('pyramid', n.id * 53 + 7, { n: 8 }),
+        onStep: pyramidStep
+    });
+    a.node = n.id;
+    arenaAddAllies(a, Object.assign({ n: Math.max(1, st.golems) }, golemStats()));
+    let hp = nodeHp(n, p), dmg = 200 * (1.2 ** n.depth);
+    if (n.kind === 'center'){
+        spawnFoes(a, ['mummy','scarab','mummy','wraith'], 8, hp * 0.2, dmg);
+        spawnBoss(a, { kind: 'pharaoh', label: loc('ex3_pharaoh'), ai: 'ranged', range: 50, rate: 0.7, speed: 9, hp: hp * 20, power: dmg * 4, special: ['volley','summon','slam'], color: '#3a2a12', r: 8 });
+        a.cfg.onSummon = function(ar){ spawnFoes(ar, ['mummy','scarab'], 3, hp * 0.15, dmg); };
+        arenaBanner(a, loc('ex3_pharaoh_banner'), 3);
+    }
+    else {
+        spawnFoes(a, ['mummy','scarab','wraith','scarab'], Math.min(10, 3 + n.depth), hp, dmg);
+    }
+}
+function pyramidStep(a, dt){
+    let p = pyramidState();
+    if (!p){ return; }
+    let n = p.nodes[a.node];
+    a.sub = loc('ex3_arena_sub',[fmt(arenaAlive(a, 'ally')), fmt(arenaAlive(a, 'enemy'))]);
+    if (arenaAlive(a, 'enemy') === 0 && a.state === 'fight'){
+        a.state = 'won';
+        n.cleared = true;
+        let st = eclipseState();
+        if (n.kind === 'dead'){
+            let gain = 5 + n.depth * 2;
+            st.stones += gain;
+            st.log = loc('ex3_pyr_dead',[gain]);
+        }
+        else if (n.kind === 'center'){
+            p.pharaoh = true;
+            st.log = loc('ex3_pharaoh_dead');
+            messageQueue(st.log,'special',false,['progress']);
+        }
+        else {
+            st.log = n.kids.length ? loc('ex3_pyr_cleared') : loc('ex3_pyr_dead',[0]);
+        }
+        setTimeout(function(){ arenaRemove('pyramid'); if (towerHooks.renderEclipse){ towerHooks.renderEclipse(); } }, 1500);
+    }
+}
+export function pyramidRetreat(){
+    let p = pyramidState();
+    if (!p){ return; }
+    let a = arenaGet('pyramid');
+    if (a){
+        let n = p.nodes[a.node];
+        arenaRemove('pyramid');
+        p.at = n.parent >= 0 ? n.parent : 0;
+    }
+}
+
+// ------------------------------------------------------------------ battle bonuses for exBonus
+let oldModeBonus = null;
+function hookBonuses(){
+    if (oldModeBonus){ return; }
+    oldModeBonus = exHooks.modeBonus;
+    exHooks.modeBonus = function(kind){
+        let base = oldModeBonus ? oldModeBonus(kind) : 0;
+        if (global.race && global.race['divine_trial']){ return base; }
+        return base + eclipseBonus(kind);
+    };
+}
+hookBonuses();
+
+// ------------------------------------------------------------------ save / load safety
+// Soldiers still inside a fight when the page was closed come home on load
+export function exBattleLoad(){
+    let t = global.portal && global.portal['ex_toh'];
+    if (t && t.deployed > 0 && !arenaGet('tower')){
+        if (t.diff){ startTowerArena(t); }
+        else { recall(t, null); }
+    }
+    let ab = global.eden && global.eden['ex_abyss'];
+    if (ab && ab.active && !arenaGet('abyss') && abyssUnlocked()){ startAbyssArena(ab); }
+    else if (ab && ab.deployed > 0 && !ab.active){ recall(ab, null); }
+    let ec = global.portal && global.portal['ex_eclipse'];
+    if (ec && ec.active && !arenaGet('eclipse') && eclipseUncovered()){ startEclipseArena(ec); }
+}
+
+// ------------------------------------------------------------------ UI panels
+let pid = 0;
+function every(id, tick){
+    let timer = setInterval(function(){
+        let el = document.getElementById(id);
+        if (!el){ clearInterval(timer); return; }
+        if (el.offsetParent !== null){ tick.n++; }
+    }, 1000);
+}
+
+export function towerPanel(){
+    let id = `exToh${++pid}`;
+    setTimeout(function(){ bindTower(id); }, 0);
+    return `<div id="${id}" class="ex-panel" style="max-width:min(760px,100%);margin:.4rem 0"></div>`;
+}
+function bindTower(id){
+    let el = $(`#${id}`);
+    if (!el.length){ return; }
+    let st = towerState();
+    el.html(`<div class="ex-arena-wrap" v-pre></div>
+        <div v-if="!st.diff && !st.done">
+            <div class="has-text-advanced" style="margin:.3rem 0">${loc('ex3_toh_pick')}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:.3rem">
+                <button v-for="d in diffs()" :key="d.n" class="button is-small" :class="d.cls" :disabled="!d.open" @click="start(d.n)" :title="d.title">{{ d.label }}</button>
+            </div>
+            <div class="has-text-advanced" style="margin-top:.3rem">${loc('ex3_toh_rules')}</div>
+        </div>
+        <div v-if="st.diff">
+            <div><span class="has-text-warning">{{ head() }}</span></div>
+            <div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;margin-top:.3rem">
+                <span>${loc('ex3_free_soldiers')} {{ free() }}</span>
+                <input class="input is-small" type="number" min="1" style="width:6rem" v-model.number="st.send">
+                <button class="button is-small" @click="send(st.send)">${loc('ex_battle_send')}</button>
+                <button class="button is-small" @click="send(free())">${loc('ex_battle_send_all')}</button>
+                <label class="checkbox"><input type="checkbox" v-model="st.auto"> ${loc('ex3_auto_send')}</label>
+                <button class="button is-small" @click="retreat()">${loc('ex3_retreat')}</button>
+                <button class="button is-small is-danger is-outlined" @click="abandon()">${loc('ex3_abandon')}</button>
+            </div>
+            <div class="has-text-advanced">${loc('ex3_in_tower')} {{ fmt(st.deployed) }}</div>
+        </div>
+        <div v-if="st.done && !st.diff" class="has-text-success">${loc('ex3_toh_done_run')}</div>
+        <div class="has-text-advanced" style="margin-top:.3rem">{{ st.log }}</div>
+        <div class="has-text-advanced">{{ perks() }}</div>`);
+    let tick = { n: 0 };
+    vBind({
+        el: `#${id}`,
+        data: { st: st, t: tick },
+        methods: {
+            fmt(v){ return fmt(v); },
+            free(){ this.t.n; return exFreeSoldiers().toLocaleString(); },
+            diffs(){
+                this.t.n;
+                let best = ex3().toh_best;
+                let list = [];
+                for (let d = 1; d <= towerMax; d++){
+                    list.push({ n: d, open: towerUnlocked(d), label: loc('ex3_toh_diff',[d]), cls: d <= best ? 'is-success is-outlined' : (towerUnlocked(d) ? 'is-warning is-outlined' : ''),
+                        title: loc('ex3_toh_diff_info',[towerFloors(d), d <= best ? loc('ex3_toh_beaten') : '']) });
+                }
+                return list;
+            },
+            head(){ this.t.n; return loc('ex3_toh_head',[st.diff, st.floor, towerFloors(st.diff)]); },
+            start(d){ towerStart(d); this.t.n++; },
+            send(n){ towerSend(n); this.t.n++; },
+            retreat(){ towerRetreat(); this.t.n++; },
+            abandon(){ towerAbandon(); this.t.n++; },
+            perks(){
+                this.t.n;
+                let s = ex3();
+                let keys = Object.keys(s.toh_perk);
+                if (!keys.length){ return ''; }
+                let sum = {};
+                keys.forEach(function(d){ let p = towerPerk(Number(d)); sum[p.kind] = (sum[p.kind] || 0) + p.val * (1 + (s.toh_perk[d] || 0) * 0.15); });
+                return loc('ex3_toh_perks') + ' ' + Object.keys(sum).map(k => loc(`ex_bonus_${k}`,[+sum[k].toFixed(2)])).join(' ');
+            }
+        }
+    });
+    arenaMount('tower', el.find('.ex-arena-wrap')[0], { theme: 'tower', idle: loc('ex3_toh_idle') });
+    every(id, tick);
+}
+function towerPerk(d){
+    let cycle = ['army','tax','storage','food','growth'];
+    return { kind: cycle[(d - 1) % cycle.length], val: 1 + Math.floor((d - 1) / 5) };
+}
+
+export function abyssPanel(){
+    let id = `exAbyss${++pid}`;
+    setTimeout(function(){ bindAbyss(id); }, 0);
+    return `<div id="${id}" class="ex-panel" style="max-width:min(760px,100%);margin:.4rem 0"></div>`;
+}
+function bindAbyss(id){
+    let el = $(`#${id}`);
+    if (!el.length){ return; }
+    let st = abyssState();
+    el.html(`<div class="ex-arena-wrap" v-pre></div>
+        <div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;margin-top:.3rem">
+            <span>${loc('ex3_free_soldiers')} {{ free() }}</span>
+            <input class="input is-small" type="number" min="1" style="width:6rem" v-model.number="st.send">
+            <button class="button is-small" @click="send(st.send)">${loc('ex_battle_send')}</button>
+            <button class="button is-small" @click="send(-1)">${loc('ex_battle_send_all')}</button>
+            <label class="checkbox"><input type="checkbox" v-model="st.auto"> ${loc('ex3_auto_send')}</label>
+            <button class="button is-small" v-if="st.active" @click="leave()">${loc('ex3_retreat')}</button>
+        </div>
+        <div class="has-text-advanced">${loc('ex3_abyss_info')}</div>
+        <div class="has-text-advanced">{{ info() }}</div>
+        <div class="has-text-success">{{ st.log }}</div>`);
+    let tick = { n: 0 };
+    vBind({
+        el: `#${id}`,
+        data: { st: st, t: tick },
+        methods: {
+            free(){ this.t.n; return exFreeSoldiers().toLocaleString(); },
+            send(n){ abyssSend(n < 0 ? exFreeSoldiers() : n); this.t.n++; },
+            leave(){ abyssLeave(); this.t.n++; },
+            info(){ this.t.n; let s = ex3(); return loc('ex3_abyss_status',[st.floor, s.abyss_best, Math.floor(s.shards).toLocaleString(), fmt(st.deployed)]); }
+        }
+    });
+    arenaMount('abyss', el.find('.ex-arena-wrap')[0], { theme: 'abyss', idle: loc('ex3_abyss_idle') });
+    every(id, tick);
+}
+
+// Eclipse Temple tab (Civilization -> Eclipse Temple)
+export function drawEclipseTab(){
+    let parent = $('#exEclipse');
+    if (!parent.length){ return; }
+    parent.empty();
+    if (!eclipseVisible()){ return; }
+    parent.append(eclipseBanner());
+    if (!eclipseUncovered()){
+        parent.append(`<div class="has-text-advanced" style="margin:.5rem 0">${loc('ex3_eclipse_buried')}</div>`);
+        return;
+    }
+    let st = eclipseState();
+    let id = `exEcl${++pid}`;
+    parent.append(`<div id="${id}" style="max-width:min(820px,100%)">
+        <div class="ex-arena-wrap" v-pre></div>
+        <div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;margin-top:.3rem">
+            <span class="has-text-warning">${loc('ex3_golems')} {{ st.golems }}</span>
+            <input class="input is-small" type="number" min="1" style="width:5rem" v-model.number="st.buy">
+            <button class="button is-small" @click="buy()">{{ buyLabel() }}</button>
+            <button class="button is-small" v-if="!st.active" :disabled="st.golems < 1" @click="go()">${loc('ex3_eclipse_go')}</button>
+        </div>
+        <div class="has-text-advanced">${loc('ex3_golem_info')}</div>
+        <div class="has-text-advanced">{{ info() }}</div>
+        <h3 class="has-text-warning" style="margin-top:.6rem">${loc('ex3_eclipse_ups')}</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.4rem">
+            <div v-for="u in ups()" :key="u.k" style="border:1px solid rgba(200,170,90,.5);border-radius:6px;padding:.3rem .5rem">
+                <div class="has-text-warning">{{ u.name }} <span class="has-text-advanced">{{ u.lvl }}</span></div>
+                <div>{{ u.desc }}</div>
+                <button class="button is-small" :disabled="!u.can" @click="up(u.k)">{{ u.cost }}</button>
+            </div>
+        </div>
+        <div id="${id}pyr"></div>
+    </div>`);
+    let tick = { n: 0 };
+    vBind({
+        el: `#${id}`,
+        data: { st: st, t: tick },
+        methods: {
+            buy(){ golemBuy(Math.max(1, Math.floor(st.buy || 1))); this.t.n++; },
+            buyLabel(){
+                this.t.n;
+                let c = golemPrice();
+                return loc('ex3_golem_buy',[Object.keys(c).map(r => `${fmt(c[r])} ${global.resource[r] ? global.resource[r].name : r}`).join(', ')]);
+            },
+            go(){ eclipseStart(); this.t.n++; },
+            info(){ this.t.n; return loc('ex3_eclipse_status',[st.floor, ex3().eclipse_best, fmt(st.stones), fmt(golemStats().power)]); },
+            ups(){
+                this.t.n;
+                return Object.keys(eclipseUps).map(function(k){
+                    let it = eclipseUps[k], lvl = st.up[k] || 0, maxed = it.max && lvl >= it.max;
+                    return { k: k, name: loc(`ex3_${k}`), lvl: it.max ? loc('ex3_lvl_max',[lvl, it.max]) : loc('ex3_lvl',[lvl]),
+                        desc: loc(`ex3_kind_${it.kind}`,[it.val]), can: !maxed && st.stones >= eclipseUpCost(k),
+                        cost: maxed ? loc('ex3_maxed') : loc('ex3_buy',[`${eclipseUpCost(k)} ${loc('ex3_cur_stones')}`]) };
+                });
+            },
+            up(k){ eclipseUpBuy(k); this.t.n++; }
+        }
+    });
+    arenaMount('eclipse', $(`#${id} .ex-arena-wrap`)[0], { theme: 'eclipse', idle: loc('ex3_eclipse_idle') });
+    every(id, tick);
+    drawPyramid($(`#${id}pyr`));
+}
+
+function drawPyramid(el){
+    let p = pyramidState();
+    if (!p){
+        el.append(`<div class="has-text-advanced" style="margin-top:.6rem">${loc('ex3_pyramid_locked')}</div>`);
+        return;
+    }
+    let id = `exPyr${++pid}`;
+    el.append(`<div id="${id}" style="margin-top:.8rem">
+        <h3 class="has-text-warning">${loc('ex3_pyramid')}</h3>
+        <div class="has-text-advanced">${loc('ex3_pyramid_desc')}</div>
+        <div style="display:flex;gap:.8rem;flex-wrap:wrap;align-items:flex-start;margin-top:.4rem">
+            <div v-html="map()" style="flex:0 0 auto"></div>
+            <div style="flex:1;min-width:14rem">
+                <div class="has-text-warning">{{ where() }}</div>
+                <div v-if="!fighting()" style="display:flex;flex-direction:column;gap:.3rem;margin-top:.3rem">
+                    <button v-for="c in exits()" :key="c.id" class="button is-small" @click="go(c.id)">{{ c.label }}</button>
+                    <div v-if="back().length" class="has-text-advanced" style="margin-top:.3rem">${loc('ex3_pyr_return')}</div>
+                    <div style="display:flex;flex-wrap:wrap;gap:.25rem">
+                        <button v-for="c in back()" :key="'b'+c.id" class="button is-small is-outlined" @click="go(c.id)">{{ c.label }}</button>
+                    </div>
+                    <button v-if="pharaoh()" class="button is-danger" style="margin-top:.4rem" @click="curse()">${loc('ex3_pharaoh_reset')}</button>
+                    <div v-if="pharaoh()" class="has-text-advanced" v-html="proj()"></div>
+                </div>
+                <div v-else>
+                    <button class="button is-small" @click="retreat()">${loc('ex3_retreat')}</button>
+                </div>
+            </div>
+        </div>
+        <div class="ex-arena-wrap" v-pre style="margin-top:.4rem"></div>
+    </div>`);
+    let tick = { n: 0 };
+    let roomName = function(n){
+        if (n.kind === 'entrance'){ return loc('ex3_pyr_entrance'); }
+        if (n.kind === 'center' && n.cleared){ return loc('ex3_pyr_center_done'); }
+        return loc(n.cleared ? 'ex3_pyr_room_done' : 'ex3_pyr_room_unknown',[n.depth]);
+    };
+    vBind({
+        el: `#${id}`,
+        data: { t: tick },
+        methods: {
+            fighting(){ this.t.n; return !!arenaGet('pyramid'); },
+            where(){ this.t.n; let n = p.nodes[p.at]; return loc('ex3_pyr_here',[roomName(n)]); },
+            exits(){
+                this.t.n;
+                let n = p.nodes[p.at];
+                return n.kids.map(function(k, i){ let c = p.nodes[k]; return { id: k, label: loc('ex3_pyr_path',[i + 1, c.cleared ? roomName(c) : loc('ex3_pyr_unexplored')]) }; });
+            },
+            back(){
+                this.t.n;
+                let n = p.nodes[p.at];
+                return p.nodes.filter(c => c.cleared && c.id !== p.at && c.kids.length > 1 || (c.id === n.parent && c.cleared)).filter(c => c.id !== p.at)
+                    .map(c => ({ id: c.id, label: roomName(c) }));
+            },
+            go(k){ pyramidMove(k); this.t.n++; },
+            retreat(){ pyramidRetreat(); this.t.n++; },
+            pharaoh(){ this.t.n; return p.pharaoh ? true : false; },
+            proj(){ return exHooks.projection ? exHooks.projection('pharaoh') : ''; },
+            curse(){ if (p.pharaoh){ towerHooks.pharaohReset(); } },
+            map(){ this.t.n; return mazeSvg(p); }
+        }
+    });
+    arenaMount('pyramid', $(`#${id} .ex-arena-wrap`)[0], { theme: 'pyramid', idle: loc('ex3_pyr_idle') });
+    every(id, tick);
+}
+
+// The maze as you've explored it (unexplored rooms show as "?")
+function mazeSvg(p){
+    let w = 260, h = 200;
+    let byDepth = {};
+    p.nodes.forEach(function(n){
+        let seen = n.cleared || (p.nodes[n.parent] && p.nodes[n.parent].cleared) || n.id === p.at;
+        if (!seen){ return; }
+        (byDepth[n.depth] = byDepth[n.depth] || []).push(n);
+    });
+    let maxD = Math.max(...Object.keys(byDepth).map(Number), 1);
+    let pos = {};
+    Object.keys(byDepth).forEach(function(d){
+        let row = byDepth[d];
+        row.forEach(function(n, i){ pos[n.id] = [20 + (w - 40) * (i + 1) / (row.length + 1), h - 15 - (h - 30) * Number(d) / Math.max(maxD, p.depth)]; });
+    });
+    let lines = '', dots = '';
+    p.nodes.forEach(function(n){
+        if (!pos[n.id]){ return; }
+        if (n.parent >= 0 && pos[n.parent]){ lines += `<line x1="${pos[n.parent][0]}" y1="${pos[n.parent][1]}" x2="${pos[n.id][0]}" y2="${pos[n.id][1]}" stroke="#8a6d3b" stroke-width="3"/>`; }
+        let col = n.id === p.at ? '#ffd66b' : (n.cleared ? (n.kind === 'dead' ? '#7a5a3a' : '#c9a86a') : '#3a2c14');
+        dots += `<circle cx="${pos[n.id][0]}" cy="${pos[n.id][1]}" r="${n.kind === 'center' ? 9 : 6}" fill="${col}" stroke="#ffe7a3" stroke-width="1"/>`;
+        if (!n.cleared && n.id !== p.at){ dots += `<text x="${pos[n.id][0]}" y="${pos[n.id][1] + 3}" font-size="8" text-anchor="middle" fill="#ffe7a3">?</text>`; }
+        if (n.kind === 'dead' && n.cleared){ dots += `<text x="${pos[n.id][0]}" y="${pos[n.id][1] + 3}" font-size="7" text-anchor="middle" fill="#000">x</text>`; }
+    });
+    return `<svg class="ex-art" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${loc('ex3_pyramid')}" style="background:linear-gradient(#3a2c14,#1f1608);border-radius:6px">
+        <path d="M${w / 2} 6 L${w - 6} ${h - 4} L6 ${h - 4}z" fill="none" stroke="rgba(255,231,163,.25)" stroke-width="2"/>${lines}${dots}</svg>`;
+}
+
+function eclipseBanner(){
+    return `<div class="ex-banner ex-art" style="margin:.4rem 0;max-width:600px"><svg viewBox="0 0 600 90" width="100%" role="img" aria-label="${loc('ex3_eclipse_name')}" style="display:block;border-radius:6px;max-height:90px">
+        <defs><linearGradient id="exEc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#120c02"/><stop offset="1" stop-color="#6b4a12"/></linearGradient></defs>
+        <rect width="600" height="90" fill="url(#exEc)"/>
+        <circle cx="470" cy="30" r="20" fill="#ffd66b"/><circle cx="478" cy="26" r="19" fill="#120c02"/>
+        <path d="M0 90 L0 74 Q150 66 300 72 T600 70 L600 90z" fill="#c9a86a"/>
+        <path d="M200 74 L300 18 L400 74z" fill="#a8864a" stroke="#ffe7a3" stroke-width="1"/>
+        <g fill="#7a5f36"><rect x="90" y="40" width="10" height="34"/><rect x="120" y="40" width="10" height="34"/><rect x="85" y="34" width="50" height="8"/></g>
+        <path d="M290 74 v-14 h20 v14" fill="#3a2c14"/>
+        <text x="20" y="22" fill="#ffe7a3" font-family="Lato, sans-serif" font-size="16">${loc('ex3_eclipse_name')}</text></svg></div>`;
+}
+
+// ------------------------------------------------------------------ Spire map (original game's Spire)
+const groupBosses = ['swarm','zombie','raptor','bandit','bat','spider','centipede','ape','croc'];
+const hazardTerrain = { freeze: 'snow', hot: 'lava', corrosive: 'acid', humid: 'water', river: 'water', flooded: 'water', rain: 'water', tar: 'acid',
+    steam: 'water', hilly: 'rock', mountain: 'rock', quake: 'rock', chasm: 'void', radioactive: 'acid', dust: 'sand', gravity: 'void' };
+let spireFloorSeen = -1;
+export function spireTick(){
+    if (!global.portal || !global.portal['spire'] || !global.portal['mechbay']){ arenaRemove('spire'); return; }
+    let sp = global.portal.spire;
+    let a = arenaGet('spire');
+    if (!a || spireFloorSeen !== sp.count){
+        spireFloorSeen = sp.count;
+        let terrain = arenaTerrain('spire', sp.count * 17 + 3, { n: 5 });
+        Object.keys(sp.status || {}).forEach(function(h, i){
+            let t = hazardTerrain[h];
+            if (t){ for (let k = 0; k < 3; k++){ terrain.push({ t: t, x: 40 + ((i * 37 + k * 29) % 90), y: 15 + ((i * 23 + k * 31) % 60), r: 5 + k, power: 0 }); } }
+        });
+        a = arenaCreate('spire', { theme: 'spire', indestructible: true, terrain: terrain, title: loc('ex_scene_spire',[sp.count]) });
+        a.ground = sp.type;
+        let mechs = global.portal.mechbay.mechs || [];
+        let active = Math.min(mechs.length, global.portal.mechbay.active || mechs.length);
+        let colors = { small: '#90a4ae', medium: '#78909c', large: '#607d8b', titan: '#455a64', collector: '#a1887f' };
+        // every mech shows up (up to 48 figures, then they are drawn as squads)
+        let bySize = {};
+        mechs.slice(0, active).forEach(m => bySize[m.size] = (bySize[m.size] || 0) + 1);
+        Object.keys(bySize).forEach(function(size){
+            let r = { small: 2.2, medium: 2.8, large: 3.4, titan: 4.4, collector: 2.4 }[size] || 2.6;
+            arenaAddAllies(a, { n: bySize[size], kind: 'mech', power: 1, hp: 1e9, rate: 1.2, range: 40, speed: 8, r: r, color: colors[size] || '#7f8c9a', immortal: true });
+        });
+        let boss = sp.boss || 'crazed';
+        let name = loc(`portal_mech_boss_${boss}`);
+        if (groupBosses.includes(boss)){
+            spawnFoes(a, ['hound','imp','hound'], 9, 1e12, 1);
+            a.units.forEach(function(u){ if (u.side === 'enemy'){ u.immortal = true; } });
+            a.groupFoe = true;
+        }
+        else {
+            spawnBoss(a, { kind: 'demon', label: name, ai: 'melee', range: 5, rate: 0.6, speed: 6, hp: 1e12, power: 1, special: ['dash','slam'], immortal: true, r: 8 });
+        }
+    }
+    // the guardian's health shows the floor's progress
+    let left = Math.max(0, 1 - (sp.progress || 0) / 100);
+    let foes = a.units.filter(u => u.side === 'enemy');
+    foes.forEach(function(u, i){
+        if (a.groupFoe){
+            // group bosses: members fall one by one as progress goes up
+            u.alive = i < Math.ceil(foes.length * left);
+            u.hp = u.max;
+        }
+        else { u.hp = u.max * Math.max(0.01, left); }
+    });
+    a.sub = loc('ex3_spire_sub',[+(sp.progress || 0).toFixed(1), loc(`portal_spire_type_${sp.type}`)]);
+}
+export function spireMap(){
+    setTimeout(function(){
+        let el = document.getElementById('exSpireMap');
+        if (!el || el.dataset.bound){ return; }
+        el.dataset.bound = '1';
+        spireTick();
+        arenaMount('spire', el, { theme: 'spire', maxHeight: '300px' });
+    }, 0);
+    return `<div v-pre id="exSpireMap" style="max-width:min(640px,100%);margin:.4rem 0"></div>`;
+}
+
+// ------------------------------------------------------------------ per game tick (from main.js long loop)
+export function exTowerDaily(){
+    if (global.portal && global.portal['spire'] && document.getElementById('exSpireMap')){ spireTick(); }
+    if (global.settings && eclipseVisible() && !global.settings['showEclipse']){ global.settings['showEclipse'] = true; }
+    // The Tower always shows once it has been researched (older saves could lose the flag)
+    if (global.tech['hell_tower'] >= 1 && global.settings.portal && !global.settings.portal['tower']){
+        global.settings.portal['tower'] = true;
+        if (towerHooks.render){ towerHooks.render(); }
+    }
+}
+
+towerHooks.renderEclipse = function(){ drawEclipseTab(); };

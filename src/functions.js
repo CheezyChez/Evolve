@@ -1,4 +1,4 @@
-import { global, save, message_logs, message_filters, webWorker, keyMultiplier, intervals, resizeGame, atrack, p_on, quantum_level, tmp_vars } from './vars.js';
+import { global, save, message_logs, message_filters, webWorker, keyMultiplier, intervals, resizeGame, atrack, p_on, quantum_level, tmp_vars, exTrialSeal, exTrialVerify, exSuperValid, exIsSuper } from './vars.js';
 import { loc } from './locale.js';
 import { races, traits, genus_def, traitSkin, fathomCheck } from './races.js';
 import { actions, actionDesc } from './actions.js';
@@ -24,7 +24,8 @@ export function popover(id,content,opts){
     if (!opts.hasOwnProperty('unbind')){ opts['unbind'] = true; }
     if (!opts.hasOwnProperty('placement')){ opts['placement'] = 'bottom'; }
     if (opts['bind']){
-        $(opts.elm).on(opts['bind_mouse_enter'] ? 'mouseenter' : 'mouseover',function(){
+        $(opts.elm).on(opts['bind_mouse_enter'] || opts['sticky'] ? 'mouseenter' : 'mouseover',function(){
+            if (opts['sticky'] && $(`#popper`).data('id') === id){ return; }
             if (popperRef || $(`#popper`).length > 0){
                 clearPopper();
             }
@@ -77,6 +78,20 @@ export function popover(id,content,opts){
                 if (opts.hasOwnProperty('out') && typeof opts['out'] === 'function'){
                     opts['out']({ this: this, popper: $(`#popper`), id: `popper`});
                 }
+            });
+        }
+        else if (opts['sticky']){
+            // Expansion 3.0: sticky pop-ups (the changelog) stay open while the mouse is over them, so they can be scrolled
+            let closeLater = function(){
+                setTimeout(function(){
+                    if ($(`#popper:hover`).length === 0 && $(`${opts.elm}:hover`).length === 0){ clearPopper(); }
+                }, 300);
+            };
+            $(opts.elm).on('mouseleave', closeLater);
+            $(opts.elm).on('mouseenter', function(){
+                setTimeout(function(){
+                    $(`#popper`).addClass('ex-sticky').off('mouseleave.exsticky').on('mouseleave.exsticky', closeLater);
+                }, 0);
             });
         }
         else {
@@ -164,8 +179,9 @@ export function loopTimers(){
     const timeAccelerationFactor = 2;
 
     // Expansion: a chosen Time Speed (2x-10x) runs forever and overrides offline accelerated time.
-    const chosen = tspeedSel();
-    const aTimeMultiplier = chosen > 1 ? 1 / chosen : (atrack.t > 0 ? 1 / timeAccelerationFactor : 1);
+    // Expansion 3.0: Time Speed no longer shortens the loops (that made the game lag and broke pop-up menus).
+    // The loops keep their normal length; resource gains are multiplied instead (see exSpeed) and game days pass faster.
+    const aTimeMultiplier = 1;
     return {
         webWorkerMainTimer,
         mainTimer: Math.ceil(webWorkerMainTimer * aTimeMultiplier),
@@ -184,6 +200,11 @@ export function tspeedMax(){
 }
 
 // The speed actually in use: 1 means off (normal play, offline accelerated time still works as usual).
+// Current Time Speed multiplier (1 = off)
+export function exSpeed(){
+    return tspeedSel();
+}
+
 export function tspeedSel(){
     let s = Math.floor(Number(global.settings['tspeed']) || 1);
     if (s < 2){
@@ -223,29 +244,10 @@ export function tspeedSet(n){
 // Adds accelerated time if enough time has passed since `global.stats.current`. Returns true if there was accelerated
 // time added. If the parameter is true, it will only add the time if a threshold of 120s has been reached.
 export function addATime(currentTimestamp){
-    // The second case is used for the initialization of atrack.t.
-    if (exceededATimeThreshold(currentTimestamp) || global.stats.hasOwnProperty('current') && global.settings.at > 0){
-        let timeDiff = currentTimestamp - global.stats.current;
-        // Removing any accelerated time if the value is larger than the cap.
-        if (global.settings.at > 11520){
-            global.settings.at = 0;
-        }
-        // Accelerated time is added only if it is over the threshold.
-        if (timeDiff >= 120000){
-            const timers = loopTimers();
-            const gameDayDuration = timers.baseLongTimer;
-            // The number of days during which the time is accelerated (at) should take as long as 2 / 3 of paused time.
-            // at * gameDayDuration / timeAccelerationFactor = 2 / 3 * timeDiff
-            global.settings.at += Math.floor(2 / 3 * timeDiff * timers.timeAccelerationFactor / gameDayDuration);
-        }
-        // Accelerated time is capped at 8*60*60/2.5 game days.
-        if (global.settings.at > 11520){
-            global.settings.at = 11520;
-        }
-        atrack.t = global.settings.at;
-        // Updating the current date so that it won't be counted twice (e.g., when unpausing).
-        global.stats.current = currentTimestamp;
-    }
+    // Expansion 3.0: offline accelerated time was removed. Time Speed (Settings) is the only way to speed up time.
+    global.settings.at = 0;
+    atrack.t = 0;
+    global.stats.current = currentTimestamp;
 }
 
 // Takes the current Date.now, returns whether the minimum threshold to count accelerated time has passed.
@@ -258,11 +260,21 @@ window.exportGame = function exportGame(){
         return `Export is not available during ${global.race['noexport']} Creation`;
     }
     addATime(Date.now());
-    return LZString.compressToBase64(JSON.stringify(global));
+    exTrialSeal(global);
+    // Expansion 3.0: superusers get their token added to the end of the code (outside the save data)
+    return LZString.compressToBase64(JSON.stringify(global)) + (exHooks.exportSuffix ? exHooks.exportSuffix() : '');
 }
 
 window.importGame = function importGame(data,utf16){
+    // Expansion 3.0: a superuser token at the end of the code ("!EVSU." + token) is kept on this computer only
+    if (!utf16 && typeof data === 'string' && data.indexOf('!EVSU.') !== -1){
+        let parts = data.trim().split('!EVSU.');
+        data = parts[0];
+        if (exSuperValid(parts[1])){ try { localStorage.setItem('evolve-su', parts[1]); } catch (e){} }
+    }
+    if (!utf16 && typeof data === 'string'){ data = data.trim(); }
     let saveState = JSON.parse(utf16 ? LZString.decompressFromUTF16(data) : LZString.decompressFromBase64(data));
+    if (saveState){ exTrialVerify(saveState); }
     if (saveState && 'evolution' in saveState && 'settings' in saveState && 'stats' in saveState && 'plasmid' in saveState.stats){
         if (webWorker.w){
             webWorker.w.terminate();
@@ -1801,7 +1813,12 @@ export function calcPrestige(type,inputs){
             gains.artifact = artifact;
         }
         else if (type === 'apotheosis'){
-            gains.plasmid = (256 >> 4) ** 4 - 65535; // why? because I want you to cry about it.
+            // Expansion 3.0: Apotheosis keeps its normal Plasmid gain (the original gave just 1), with +12% per star,
+            // and also gives Phage and Harmony Crystals. Higher star runs give a lot more.
+            let starMult = 1 + Math.max(0, pr_gain - 1) * 0.12;
+            gains.plasmid = Math.round(gains.plasmid * 1.25 * starMult);
+            gains.phage = gains.plasmid > 0 ? Math.round(challenge_multiplier(Math.floor(Math.log2(gains.plasmid) * Math.E * phage_mult),type,false,inputs) * 1.5 * starMult) : 0;
+            gains.harmony = parseFloat((pr_gain * (universe === 'micro' ? 0.5 : 2)).toFixed(2));
             if (universe === 'micro'){
                 gains.supercoiled = pr_gain ** 2;
             }
@@ -2608,13 +2625,13 @@ export function drawPet(){
             </defs>`;
         }
 
-        $('#playerPet').append(`<span class="flair" aria-label="${loc(`event_${global.race.pet.type}_name${global.race.pet.name}`)} (${global.race.pet.type})"><svg class="${color} ${pattern}" version="1.1" x="0px" y="0px" width="16px" height="16px" viewBox="${svgViewBox(global.race.pet.type)}" xml:space="preserve">${coat}${svgIcons(global.race.pet.type)}</svg></span>`);
+        $('#playerPet').append(`<span class="flair" aria-label="${(global.race.pet.custom || loc(`event_${global.race.pet.type}_name${global.race.pet.name}`))} (${global.race.pet.type})"><svg class="${color} ${pattern}" version="1.1" x="0px" y="0px" width="16px" height="16px" viewBox="${svgViewBox(global.race.pet.type)}" xml:space="preserve">${coat}${svgIcons(global.race.pet.type)}</svg></span>`);
 
         popover('playerPet',
             function(obj){
                 let popper = $(`<div id="playerPetPop"></div>`);
                 obj.popper.append(popper);
-                popper.append(`<div>${loc(`event_${global.race.pet.type}_name${global.race.pet.name}`)}</div>`);
+                popper.append(`<div>${(global.race.pet.custom || loc(`event_${global.race.pet.type}_name${global.race.pet.name}`))}</div>`);
                 return undefined;
             },
             {
@@ -2932,6 +2949,8 @@ export function calcGenomeScore(genome,wiki,tRanks){
         genes -= gene_cost;
     }
 
+    // Expansion 3.0: superusers get unlimited race points
+    if (!wiki && exIsSuper()){ genes += 1000000; }
     return genes;
 }
 
@@ -3686,8 +3705,10 @@ export function perkRank(a){
 // Scenario achievements only count the original challenge genes (max 5 stars), like the original game
 export const scenarioAchieves = ['joyless','steelen','wheelbarrow','dissipated','technophobe','lamentis','escape_velocity','failed_history','iron_will'];
 
+// Expansion 3.0: the old City -> Science infinite upgrades became Permanent Upgrades (ARPA -> CRISPR, experm.js).
+// Their bonuses now come through exBonus, so this always returns 0.
 export function infLevel(key){
-    return global.city[key] && typeof global.city[key].count === 'number' ? global.city[key].count : 0;
+    return 0;
 }
 
 // ---- Expansion challenge modifiers ----
@@ -3891,7 +3912,7 @@ export function landInfo(region){
     if (region === 'city'){
         let base = landBase();
         let bought = store.bought * 8;
-        let arpa = (global.tech['land_reclaim'] || 0) * landArpaGain;
+        let arpa = (global.tech['land_reclaim'] || 0) * landArpaGain + (global.tech['ex_fort'] || 0) * 15;
         let total = base + bought + store.war + arpa;
         return { used: used, total: total, free: total - used, base: base, bought: bought, war: store.war, arpa: arpa };
     }
@@ -4079,7 +4100,8 @@ export const expPrestigeReq = {
     hell_siege: 5000, eden_gate: 10000, divine_trial: 25000,
     plague: exScenarios.plague.req, endless_night: exScenarios.endless_night.req,
     iron_rule: exScenarios.iron_rule.req, last_light: exScenarios.last_light.req,
-    abyssal_path: exScenarios.abyssal_path.req, pilgrim_path: exScenarios.pilgrim_path.req
+    abyssal_path: exScenarios.abyssal_path.req, pilgrim_path: exScenarios.pilgrim_path.req,
+    rationed: exScenarios.rationed.req
 };
 export function expPrestige(){
     return Math.floor((global.prestige.Plasmid ? global.prestige.Plasmid.count : 0) + (global.prestige.AntiPlasmid ? global.prestige.AntiPlasmid.count : 0));

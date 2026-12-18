@@ -1,4 +1,4 @@
-import { save, global, seededRandom, webWorker, keyMultiplier, sizeApproximation, p_on, support_on, int_on, gal_on } from './vars.js';
+import { save, global, seededRandom, webWorker, keyMultiplier, sizeApproximation, p_on, support_on, int_on, gal_on, exIsSuper } from './vars.js';
 import { vBind, messageQueue, clearElement, popover, clearPopper, flib, powerModifier, powerCostMod, calcPrestige, spaceCostMultiplier, darkEffect, eventActive, calcGenomeScore, randomKey, getTraitDesc, deepClone, get_qlevel, timeFormat } from './functions.js';
 import { unlockAchieve, unlockFeat, universeAffix } from './achieve.js';
 import { races, traits, genus_def, genusVars, planetTraits, biomes, traitCostMod } from './races.js';
@@ -8222,7 +8222,7 @@ export function ascendLab(hybrid,wiki){
                                 }
                                 break;
                             case 1:
-                                if (unlock >= 3){
+                                if (unlock >= 3 || exIsSuper()){
                                     tRanks[t] = 0.5;
                                 }
                                 break;
@@ -8268,13 +8268,19 @@ export function ascendLab(hybrid,wiki){
                                 }
                                 break;
                             case 2:
-                                if (unlock >= 4){
+                                if (unlock >= 4 || exIsSuper()){
                                     tRanks[t] = 3;
                                 }
                                 break;
                             case 3:
-                                if (unlock >= 5){
+                                if (unlock >= 5 || exIsSuper()){
                                     tRanks[t] = 4;
+                                }
+                                break;
+                            case 4:
+                                // Expansion 3.0: superusers can raise traits to tier 5
+                                if (exIsSuper()){
+                                    tRanks[t] = 5;
                                 }
                                 break;
                         }

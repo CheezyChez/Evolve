@@ -6,6 +6,7 @@
 <title>Evolve save editor</title>
 <link rel="icon" href="evolved.ico" type="images/x-icon">
 <script src="lib/lz-string.min.js"></script>
+<script src="save-editor-data.js"></script>
 <style>
 :root { --bg:#1f2124; --panel:#2a2d31; --line:#3b3f45; --text:#e3e3e3; --muted:#9aa0a6; --accent:#f5c242; --ok:#6fcf73; --bad:#ff6b6b; --input:#17191b; }
 * { box-sizing: border-box; }
@@ -35,6 +36,13 @@ button:disabled { opacity: .45; cursor: default; }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
 .tools input { width: auto; flex: 1 1 180px; }
 .hidden { display: none; }
+.lock { border-color: #a33; background: #3a2222; }
+.su { color: #c39bff; }
+.traits { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+.traits .t { display: flex; gap: 6px; align-items: center; background: var(--input); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+.traits .t span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.traits select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; }
+select { background: var(--input); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 5px 7px; font: inherit; }
 .note { color: var(--muted); font-size: .88rem; margin: 6px 0 0; }
 .warn { color: var(--accent); }
 details summary { cursor: pointer; color: var(--accent); }
@@ -45,7 +53,7 @@ a { color: var(--accent); }
 <body>
 <main>
   <h1>Evolve save editor</h1>
-  <p class="sub">For the Fan Fork of Evolve. Paste a save code (Settings &rarr; Export), change what you want, then copy the new code back in with Settings &rarr; Import. <a href="index.html">Back to the game</a></p>
+  <p class="sub">For the Fan Fork of Evolve. Paste a save code (Settings &rarr; Export), change what you want, then copy the new code back in with Settings &rarr; Import. The save cleaner makes a code for pmotschmann's original game. <a href="index.html">Back to the game</a></p>
 
   <section>
     <h2>1. Load a save</h2>
@@ -62,7 +70,21 @@ a { color: var(--accent); }
     <section>
       <h2>Summary</h2>
       <div id="summary" class="note"></div>
+      <div id="suNote" class="note su hidden">Superuser token found. Trial of the Gods saves can be edited, and the new code is sealed again so the Trial still counts.</div>
     </section>
+
+    <section id="trialLock" class="lock hidden">
+      <h2>Locked: Trial of the Gods</h2>
+      <p class="note">This save is in the Trial of the Gods, so the editor is turned off. Any outside change to a Trial save is detected by the game and voids the Trial's star. Superusers can still edit Trial saves.</p>
+    </section>
+
+    <section>
+      <h2>Save cleaner</h2>
+      <p class="note">Removes everything this fan fork added (new buildings, challenges, upgrades, events, Tower and Abyss progress, new achievements and so on) so the save loads in pmotschmann's original Evolve. Everything else stays the same. Keep your original code: the removed parts can't be brought back.</p>
+      <button id="btnClean">Clean this save for the original game</button>
+      <div class="status" id="stClean"></div>
+    </section>
+    <div id="editBody">
 
     <section>
       <h2>2. Prestige currencies</h2>
@@ -82,6 +104,36 @@ a { color: var(--accent); }
     </section>
 
     <section>
+      <h2>Buildings</h2>
+      <div class="tools">
+        <input type="text" id="bldFilter" placeholder="Filter buildings (name or area, like city or space)">
+      </div>
+      <div class="row head"><span>Building</span><span>Count</span><span class="max">Powered (on)</span><span></span></div>
+      <div id="buildings"></div>
+      <p class="note">"Powered" is how many are switched on. Leave it at or below the count.</p>
+    </section>
+
+    <section>
+      <h2>Genes and race points</h2>
+      <div class="grid" id="genesBox"></div>
+      <p class="note">CRISPR upgrades (ARPA &rarr; CRISPR) are saved as levels. "Bonus race points" are the extra points for your custom race that you earn from every Ascension and Apotheosis.</p>
+    </section>
+
+    <section>
+      <h2>Custom race</h2>
+      <div class="tools">
+        <select id="raceSlot"><option value="race0">Custom race (Ascension)</option><option value="race1">Hybrid race (Apotheosis)</option></select>
+      </div>
+      <div id="raceBox"></div>
+    </section>
+
+    <section>
+      <h2>Fan fork extras</h2>
+      <div class="grid" id="extras"></div>
+      <p class="note">Prestige currencies added by this fork. They never reset.</p>
+    </section>
+
+    <section>
       <details>
         <summary>Advanced: edit the full save as JSON</summary>
         <p class="note warn">Anything can be changed here. A typo can break the save, so keep your original code.</p>
@@ -94,6 +146,7 @@ a { color: var(--accent); }
         <div class="status" id="stJson"></div>
       </details>
     </section>
+    </div>
 
     <section>
       <h2>3. Get the new save code</h2>
@@ -115,6 +168,36 @@ a { color: var(--accent); }
     ['Supercoiled','Supercoiled Plasmids']
   ];
   let save = null;
+  let suToken = '';      // superuser token from the code (or this browser)
+  const SALT = 'evolve-fanfork-v3';
+  function exHash(str){
+    let h = 0x811c9dc5, h2 = 0x01000193;
+    for (let i = 0; i < str.length; i++){
+      let c = str.charCodeAt(i);
+      h ^= c; h = Math.imul(h, 0x01000193) >>> 0;
+      h2 = (Math.imul(h2 ^ c, 0x5bd1e995) + i) >>> 0;
+    }
+    return h.toString(36) + h2.toString(36);
+  }
+  function suValid(tok){
+    if (typeof tok !== 'string') return false;
+    const p = tok.split('.');
+    return p.length === 2 && p[0].length >= 8 && exHash(SALT + p[0] + SALT) === p[1];
+  }
+  function isSuper(){
+    if (suValid(suToken)) return true;
+    try { return suValid(localStorage.getItem('evolve-su')); } catch(e){ return false; }
+  }
+  function seal(state){
+    if (!state || !state.race) return;
+    delete state.race.ex_tg;
+    if (!state.race.divine_trial){ delete state.race.ex_tgv; return; }
+    state.race.ex_tgv = 1;
+    state.race.ex_tg = exHash(JSON.stringify(state) + SALT);
+  }
+  function locked(){ return !!(save && save.race && save.race.divine_trial && !isSuper()); }
+  const GENUS = ['humanoid','carnivore','herbivore','omnivore','small','giant','reptilian','avian','insectoid','plant','fungi','aquatic','fey','heat','polar','sand','demonic','angelic','synthetic','eldritch'];
+  const RANKS = [0.1, 0.25, 0.5, 1, 2, 3, 4];
 
   function status(el, msg, ok){ el.textContent = msg; el.className = 'status ' + (ok ? 'ok' : 'bad'); }
   function num(v){ const n = Number(v); return isFinite(n) ? n : 0; }
@@ -123,6 +206,9 @@ a { color: var(--accent); }
   function decode(code){
     code = code.trim();
     if (!code) throw new Error('Paste a save code first.');
+    suToken = '';
+    const at = code.indexOf('!EVSU.');
+    if (at >= 0){ suToken = code.slice(at + 6).trim(); code = code.slice(0, at); }
     let text = LZString.decompressFromBase64(code);
     if (!text) throw new Error('This is not a valid save code (could not decompress it).');
     return JSON.parse(text);
@@ -161,7 +247,185 @@ a { color: var(--accent); }
     });
 
     drawResources();
+    drawBuildings();
+    drawGenes();
+    drawRace();
+    drawExtras();
     syncJson();
+    const lock = locked();
+    $('trialLock').classList.toggle('hidden', !lock);
+    $('editBody').classList.toggle('hidden', lock);
+    $('btnClean').disabled = lock;
+    $('btnEncode').disabled = lock;
+    $('suNote').classList.toggle('hidden', !isSuper());
+  }
+
+  const REGIONS = ['city','space','interstellar','galaxy','portal','eden','tauceti'];
+  function drawBuildings(){
+    const box = $('buildings'); box.innerHTML = '';
+    const f = $('bldFilter').value.trim().toLowerCase();
+    REGIONS.forEach(region => {
+      const reg = save[region]; if (!reg || typeof reg !== 'object') return;
+      Object.keys(reg).sort().forEach(key => {
+        const b = reg[key];
+        if (!b || typeof b !== 'object' || typeof b.count !== 'number') return;
+        const label = key.replace(/_/g, ' ');
+        if (f && !label.includes(f) && !region.includes(f)) return;
+        const row = document.createElement('div'); row.className = 'row';
+        row.innerHTML = '<span class="name"></span><input type="number" min="0" step="1"><span class="max"></span><span></span>';
+        row.querySelector('.name').textContent = label + ' (' + region + ')';
+        const inp = row.querySelector('input'); inp.value = b.count;
+        inp.addEventListener('input', () => { b.count = Math.max(0, Math.floor(num(inp.value))); if (typeof b.on === 'number' && b.on > b.count) b.on = b.count; syncJson(); });
+        const maxBox = row.querySelector('.max');
+        if (typeof b.on === 'number'){
+          const on = document.createElement('input'); on.type = 'number'; on.min = 0; on.step = 1; on.value = b.on;
+          on.addEventListener('input', () => { b.on = Math.max(0, Math.min(b.count, Math.floor(num(on.value)))); syncJson(); });
+          maxBox.appendChild(on);
+        }
+        else { maxBox.textContent = '-'; }
+        box.appendChild(row);
+      });
+    });
+    if (!box.children.length) box.innerHTML = '<p class="note">No buildings yet, or nothing matches the filter.</p>';
+  }
+
+  function field(parent, label, value, onChange, type){
+    const d = document.createElement('div'); d.className = 'field';
+    d.innerHTML = '<label></label><input>';
+    d.querySelector('label').textContent = label;
+    const inp = d.querySelector('input'); inp.type = type || 'number'; if (inp.type === 'number') inp.step = 'any';
+    inp.value = value; inp.addEventListener('input', () => { onChange(inp.type === 'number' ? num(inp.value) : inp.value); syncJson(); });
+    parent.appendChild(d);
+    return inp;
+  }
+
+  function drawGenes(){
+    const box = $('genesBox'); box.innerHTML = '';
+    if (!save.stats) save.stats = {};
+    field(box, 'Bonus race points', save.stats.ex_genes || 0, v => { save.stats.ex_genes = Math.max(0, Math.floor(v)); });
+    const g = save.genes || {};
+    Object.keys(g).sort().forEach(k => {
+      if (typeof g[k] !== 'number') return;
+      field(box, 'CRISPR: ' + k.replace(/_/g, ' '), g[k], v => { g[k] = Math.max(0, Math.floor(v)); });
+    });
+  }
+
+  function drawRace(){
+    const box = $('raceBox'); box.innerHTML = '';
+    const slot = $('raceSlot').value;
+    if (!save.custom) save.custom = {};
+    const r = save.custom[slot];
+    if (!r){
+      box.innerHTML = '<p class="note">No ' + (slot === 'race0' ? 'custom' : 'hybrid') + ' race in this save yet. Make one in the game first (Ascension or Apotheosis lab).</p>';
+      return;
+    }
+    const grid = document.createElement('div'); grid.className = 'grid'; box.appendChild(grid);
+    ['name','desc','entity','home','red','hell','gas','gas_moon','dwarf'].forEach(k => {
+      field(grid, k === 'desc' ? 'description' : k.replace('_', ' '), r[k] || '', v => { r[k] = String(v).slice(0, 200); }, 'text');
+    });
+    const gd = document.createElement('div'); gd.className = 'field';
+    gd.innerHTML = '<label>Genus</label><select></select>';
+    const sel = gd.querySelector('select');
+    GENUS.forEach(g => { const o = document.createElement('option'); o.value = g; o.textContent = g; sel.appendChild(o); });
+    if (r.genus === 'hybrid'){ const o = document.createElement('option'); o.value = 'hybrid'; o.textContent = 'hybrid'; sel.appendChild(o); }
+    sel.value = r.genus || 'humanoid';
+    sel.onchange = () => { r.genus = sel.value; syncJson(); };
+    grid.appendChild(gd);
+
+    if (!Array.isArray(r.traits)) r.traits = [];
+    if (!r.ranks || typeof r.ranks !== 'object') r.ranks = {};
+    const h = document.createElement('p'); h.className = 'note'; h.textContent = 'Traits and their tier. Points are not checked here.' + (isSuper() ? ' Superuser: tier 5 is available.' : '');
+    box.appendChild(h);
+    const list = document.createElement('div'); list.className = 'traits'; box.appendChild(list);
+    const ranks = isSuper() ? RANKS.concat([5]) : RANKS;
+    r.traits.forEach((t, i) => {
+      const d = document.createElement('div'); d.className = 't';
+      d.innerHTML = '<span></span><select></select><button title="Remove">x</button>';
+      d.querySelector('span').textContent = t; d.querySelector('span').title = t;
+      const rs = d.querySelector('select');
+      ranks.forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = 'tier ' + v; rs.appendChild(o); });
+      rs.value = r.ranks[t] || 1;
+      rs.onchange = () => { const v = Number(rs.value); if (v === 1) delete r.ranks[t]; else r.ranks[t] = v; syncJson(); };
+      const b = d.querySelector('button'); b.style.margin = 0; b.style.padding = '1px 7px';
+      b.onclick = () => { r.traits.splice(i, 1); delete r.ranks[t]; if (r.fanaticism === t) delete r.fanaticism; syncJson(); drawRace(); };
+      list.appendChild(d);
+    });
+    const add = document.createElement('div'); add.className = 'tools'; add.style.marginTop = '8px';
+    add.innerHTML = '<input type="text" placeholder="Trait id to add (for example: strong, smart, tough)"><button>Add trait</button>';
+    add.querySelector('button').onclick = () => {
+      const v = add.querySelector('input').value.trim().toLowerCase().replace(/[^a-z_]/g, '');
+      if (v && !r.traits.includes(v)){ r.traits.push(v); syncJson(); drawRace(); }
+    };
+    box.appendChild(add);
+    const fan = document.createElement('div'); fan.className = 'field'; fan.style.maxWidth = '260px';
+    fan.innerHTML = '<label>Fanaticism trait</label><select><option value="">(automatic)</option></select>';
+    const fs = fan.querySelector('select');
+    r.traits.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; fs.appendChild(o); });
+    fs.value = r.fanaticism && r.traits.includes(r.fanaticism) ? r.fanaticism : '';
+    fs.onchange = () => { if (fs.value) r.fanaticism = fs.value; else delete r.fanaticism; syncJson(); };
+    box.appendChild(fan);
+  }
+
+  function drawExtras(){
+    const box = $('extras'); box.innerHTML = '';
+    if (!save.stats) save.stats = {};
+    const x = save.stats.ex3 && typeof save.stats.ex3 === 'object' ? save.stats.ex3 : null;
+    if (x){
+      [['sigils','Hell Sigils'],['embers','Hell Embers'],['shards','Abyss Shards'],['relics','Pharaoh Relics']].forEach(([k, label]) => {
+        field(box, label, x[k] || 0, v => { x[k] = Math.max(0, v); });
+      });
+    }
+    const ev = save.stats.ex_event;
+    if (ev && typeof ev === 'object' && typeof ev.canes === 'number'){
+      field(box, 'Candy Canes', ev.canes, v => { ev.canes = Math.max(0, Math.floor(v)); });
+    }
+    if (!box.children.length) box.innerHTML = '<p class="note">Nothing here yet.</p>';
+  }
+
+  // ---- Save cleaner: strip everything the fork added, so the save loads in the original game
+  function cleanSave(src){
+    const V = window.EVOLVE_VANILLA;
+    const mod = new Set(V.modOnly);
+    const out = JSON.parse(JSON.stringify(src));
+    const notes = [];
+    let removed = 0;
+    const isMod = k => mod.has(k) || /^ex_|^ex3|^inf_/.test(k);
+    function walk(obj, depth){
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj) || depth > 4) return;
+      Object.keys(obj).forEach(k => {
+        if (isMod(k)){ delete obj[k]; removed++; return; }
+        walk(obj[k], depth + 1);
+      });
+    }
+    ['race','stats','city','space','interstellar','galaxy','portal','eden','tauceti','tech','arpa','genes','civic','settings','prestige','resource','evolution','blood','pillars','queue','r_queue','custom'].forEach(k => {
+      if (isMod(k)) return;
+      walk(out[k], 0);
+    });
+    Object.keys(out).forEach(k => { if (isMod(k)){ delete out[k]; removed++; } });
+    // achievements and feats the original game doesn't have
+    const ach = new Set(V.achieve), feats = new Set(V.feats);
+    if (out.stats && out.stats.achieve){ Object.keys(out.stats.achieve).forEach(a => { if (!ach.has(a)){ delete out.stats.achieve[a]; removed++; } }); }
+    if (out.stats && out.stats.feat){ Object.keys(out.stats.feat).forEach(a => { if (!feats.has(a)){ delete out.stats.feat[a]; removed++; } }); }
+    // new governments
+    if (out.civic && out.civic.govern && !V.govs.includes(out.civic.govern.type)){
+      out.civic.govern.type = 'anarchy'; out.civic.govern.rev = 0;
+      notes.push('Your government was one of the new ones, so it was changed to Anarchy. Pick a government again in the game.');
+    }
+    if (out.race && out.race.pet && 'custom' in out.race.pet){ delete out.race.pet.custom; }
+    // new species can't run in the original game
+    if (out.race && out.race.species && !['protoplasm','custom','hybrid'].includes(out.race.species) && !V.races.includes(out.race.species)){
+      notes.push('Warning: your species (' + out.race.species + ') only exists in this fork. The original game can\'t run it, so finish or reset this run before moving the save.');
+    }
+    // queued items that the original game doesn't know
+    ['queue','r_queue'].forEach(q => {
+      if (out[q] && Array.isArray(out[q].queue)){
+        const before = out[q].queue.length;
+        out[q].queue = out[q].queue.filter(it => !(it && typeof it.id === 'string' && it.id.split(/[-.]/).some(isMod)));
+        removed += before - out[q].queue.length;
+      }
+    });
+    out.version = V.version;
+    return { save: out, removed, notes };
   }
 
   function drawResources(){
@@ -207,11 +471,22 @@ a { color: var(--accent); }
   };
   $('btnClear').onclick = () => { $('inCode').value = ''; save = null; $('editor').classList.add('hidden'); $('stLoad').textContent = ''; };
   $('resFilter').oninput = drawResources;
+  $('bldFilter').oninput = drawBuildings;
+  $('raceSlot').onchange = drawRace;
+  $('btnClean').onclick = () => {
+    if (locked()) return;
+    if (!readJson()) { status($('stClean'), 'Fix the JSON error first.', false); return; }
+    const r = cleanSave(save);
+    const code = LZString.compressToBase64(JSON.stringify(r.save));
+    $('outCode').value = code; $('btnCopy').disabled = false; $('btnWriteLocal').disabled = true;
+    status($('stClean'), 'Removed ' + r.removed + ' fork-only entries. The clean code is in step 3 below. Import it in the original game, not this one.' + (r.notes.length ? ' ' + r.notes.join(' ') : ''), true);
+    status($('stOut'), 'This is the cleaned code for the original game.', true);
+  };
   $('btnFillAll').onclick = () => {
     Object.values(save.resource || {}).forEach(r => { if (r && typeof r.amount === 'number' && (r.display || r.amount) && typeof r.max === 'number' && r.max > 0) r.amount = r.max; });
     drawResources(); syncJson();
   };
-  $('json').addEventListener('change', () => { if (readJson()) { render(); status($('stJson'), 'JSON applied.', true); } });
+  $('json').addEventListener('change', () => { if (locked()) return; if (readJson()) { render(); status($('stJson'), 'JSON applied.', true); } });
   $('btnFromFields').onclick = syncJson;
   $('btnFind').onclick = () => {
     const t = $('json'), q = $('jsonFind').value; if (!q) return;
@@ -221,8 +496,10 @@ a { color: var(--accent); }
     const line = t.value.slice(0, i).split('\n').length; t.scrollTop = Math.max(0, (line - 5) * 15.5);
   };
   $('btnEncode').onclick = () => {
+    if (locked()) { status($('stOut'), 'Trial of the Gods saves are locked.', false); return; }
     if (!readJson()) { status($('stOut'), 'Fix the JSON error first.', false); return; }
-    $('outCode').value = LZString.compressToBase64(JSON.stringify(save));
+    if (save.race && save.race.divine_trial && isSuper()) seal(save);
+    $('outCode').value = LZString.compressToBase64(JSON.stringify(save)) + (suValid(suToken) ? '!EVSU.' + suToken : '');
     $('btnCopy').disabled = false; $('btnWriteLocal').disabled = false;
     status($('stOut'), 'Done. Import this code in the game: Settings → Import.', true);
   };
@@ -232,7 +509,9 @@ a { color: var(--accent); }
     status($('stOut'), 'Copied.', true);
   };
   $('btnWriteLocal').onclick = () => {
+    if (locked()) return;
     if (!confirm("Replace this browser's game save with the edited one? Close all game tabs first.")) return;
+    if (save.race && save.race.divine_trial && isSuper()) seal(save);
     try {
       const old = localStorage.getItem('evolved');
       if (old) localStorage.setItem('evolved-editor-backup', old);

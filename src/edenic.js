@@ -14,6 +14,8 @@ import { addSmelter } from './industry.js'
 import { exBuildingEffect, exBanner } from './expansion2.js';
 import { extinction, extinctionGains, exResetGains, transcendReset } from './resets.js';
 import { exModePanel } from './exbattle.js';
+import { abyssPanel } from './extower.js';
+import { exHooks } from './expansion2.js';
 
 // Expansion: a simple building that gives a passive bonus (see exBuildings in expansion2.js)
 function exB(key, reqs, costs, mult){
@@ -2494,7 +2496,7 @@ const edenicModules = {
         info: {
             name(){ return loc('ex_void_name'); },
             desc(){ return loc('ex_void_desc'); },
-            prop(){ return `${exBanner('oblivion')}${exModePanel('void')}`; }
+            prop(){ return `${exBanner('oblivion')}${abyssPanel()}`; }
         }
     },
     obl_threshold: {
@@ -2594,6 +2596,7 @@ const edenicModules = {
     }
 };
 
+exHooks.projection = function(t){ return exProjection(t); };
 export function extinctionProjection(){
     return exProjection('extinction');
 }
@@ -2605,6 +2608,7 @@ export function exProjection(type){
     if (gains.supercoiled){ out += line(gains.supercoiled, loc('resource_Supercoiled_plural_name')); }
     if (gains.harmony){ out += line(gains.harmony, loc('resource_Harmony_name')); }
     if (gains.artifact){ out += line(gains.artifact, loc('resource_Artifact_name')); }
+    if (gains.relics){ out += line(gains.relics, loc('ex3_cur_relics')); }
     return out;
 }
 
@@ -2613,6 +2617,8 @@ export function apotheosisProjection(){
     let plasmidType = global.race.universe === 'antimatter' ? loc('resource_AntiPlasmid_name') : loc('resource_Plasmid_name');
     let desc = `<div class="has-text-advanced">${loc('interstellar_ascension_trigger_effect2',[gains.plasmid,plasmidType])}</div>`;
     desc += `<div class="has-text-advanced">${loc('interstellar_ascension_trigger_effect2',[gains.supercoiled,loc('resource_Supercoiled_plural_name')])}</div>`;
+    if (gains.phage){ desc += `<div class="has-text-advanced">${loc('interstellar_ascension_trigger_effect2',[gains.phage,loc('resource_Phage_name')])}</div>`; }
+    if (gains.harmony){ desc += `<div class="has-text-advanced">${loc('interstellar_ascension_trigger_effect2',[gains.harmony,loc('resource_Harmony_name')])}</div>`; }
     if (global.race['warlord']){
         desc += `<div class="has-text-advanced">${loc('interstellar_ascension_trigger_effect2',[gains.artifact,loc('resource_Artifact_name')])}</div>`;
     }

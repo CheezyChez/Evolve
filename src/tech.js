@@ -15657,7 +15657,8 @@ const techs = {
         category: 'hell_dimension',
         era: 'dimensional',
         reqs: { portal: 2 },
-        condition(){ return global.tech['portal'] >= 4 || global.race['abyssal_path'] ? true : false; },
+        // Expansion 3.0: the Hell Abyss is only part of the Abyssal Path now (the Abyss raid moved to Oblivion)
+        condition(){ return global.race['abyssal_path'] ? true : false; },
         grant: ['abyss',1],
         cost: {
             Knowledge(){ return global.race['abyssal_path'] ? 250000 : 900000; },
@@ -15699,6 +15700,7 @@ const techs = {
         category: 'hell_dimension',
         era: 'dimensional',
         reqs: { abyss: 2 },
+        condition(){ return false; },
         grant: ['abyss_up',1],
         cost: {
             Knowledge(){ return 2500000; },
@@ -15717,7 +15719,8 @@ const techs = {
         desc(){ return loc('tech_ex_tower'); },
         category: 'hell_dimension',
         era: 'dimensional',
-        reqs: { abyss: 1 },
+        reqs: { portal: 2 },
+        condition(){ return global.tech['portal'] >= 4 || global.tech['abyss'] >= 1 ? true : false; },
         grant: ['hell_tower',1],
         cost: {
             Knowledge(){ return 2000000; },
@@ -15727,6 +15730,29 @@ const techs = {
             if (payCosts($(this)[0])){
                 global.settings.portal['tower'] = true;
                 messageQueue(loc('ex_tower_found'),'info',false,['progress','hell']);
+                return true;
+            }
+            return false;
+        }
+    },
+    ex_eclipse: {
+        id: 'tech-ex_eclipse',
+        title(){ return loc('tech_ex_eclipse'); },
+        desc(){ return loc('tech_ex_eclipse'); },
+        category: 'hell_dimension',
+        era: 'dimensional',
+        reqs: { sphinx_bribe: 1 },
+        not_trait: ['warlord'],
+        grant: ['eclipse',1],
+        cost: {
+            Knowledge(){ return 25000000; },
+            Soul_Gem(){ return 500; }
+        },
+        effect(){ return loc('tech_ex_eclipse_effect'); },
+        action(){
+            if (payCosts($(this)[0])){
+                global.settings['showEclipse'] = true;
+                messageQueue(loc('ex3_eclipse_uncovered'),'info',false,['progress','hell']);
                 return true;
             }
             return false;

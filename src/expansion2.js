@@ -5,7 +5,10 @@ import { global } from './vars.js';
 import { loc } from './locale.js';
 
 // Late-bound helpers (set by functions.js once it has loaded) so this file never imports it.
-export const exHooks = { mastery(){ return 0; }, modeBonus(){ return 0; }, eventBonus(){ return 0; } };
+export const exHooks = { mastery(){ return 0; }, modeBonus(){ return 0; }, eventBonus(){ return 0; }, permBonus(){ return 0; }, govBonus(){ return 0; }, petBonus(){ return 0; }, arpaBonus(){ return 0; } };
+
+// Expansion 3.0: hooks for extower.js (kept here because this file always loads first)
+export const towerHooks = { alevel(){ return 1; }, unlockAchieve(){}, pharaohReset(){}, render(){} };
 
 // ---------------------------------------------------------------- scenarios
 // t: what unlocks it, done: the reset that completes it, req: prestige needed for the safety nets
@@ -16,7 +19,9 @@ export const exScenarios = {
     last_light:    { unlock(a){ return a['corrupted'] && (global.stats['apotheosis'] > 0 || global.stats['extinction'] > 0); }, done: 'extinction', req: 25000 },
     // Alternative paths (like True Path and Warlord): a different route through the game with its own ending
     abyssal_path:  { unlock(a){ return a['corrupted']; }, done: 'abyssal', req: 15000, path: true },
-    pilgrim_path:  { unlock(a){ return global.stats['apotheosis'] > 0 || global.stats['extinction'] > 0; }, done: 'transcend', req: 20000, path: true }
+    pilgrim_path:  { unlock(a){ return global.stats['apotheosis'] > 0 || global.stats['extinction'] > 0; }, done: 'transcend', req: 20000, path: true },
+    // Expansion 3.0 skill challenge: Land Limit rules with no demolition, half storage, and no prestige bonuses
+    rationed:      { unlock(a){ return a['land_limit']; }, done: 'bioseed', req: 1000 }
 };
 export const exScenarioList = Object.keys(exScenarios);
 
@@ -38,6 +43,7 @@ export function exPenalty(kind){
             if (r['last_light']){ p *= 2; }
             break;
         case 'storage':
+            if (r['rationed']){ p *= 0.5; }
             if (r['endless_night']){ p *= 0.8; }
             if (r['last_light']){ p *= 0.6; }
             break;
@@ -122,27 +128,24 @@ export const exPerkData = {
     extinction_event: { v: 2, t: 'reward' },
     abyssal_path:     { v: 3, t: 'army' },
     pilgrim_path:     { v: 3, t: 'growth' },
-    tower_conqueror:  { v: 3, t: 'army' }
+    tower_conqueror:  { v: 3, t: 'army' },
+    rationed:         { v: 3, t: 'storage' }
 };
 
 // ---------------------------------------------------------------- buildings (Hell Abyss, Celestial Gardens, Oblivion)
 // kind: which bonus, per: bonus per building, cap: buildings that count
 export const exBuildings = {
-    brimstone_forge:  { s: 'portal', kind: 'army',    per: 1.5, cap: 25 },
-    soul_archive:     { s: 'portal', kind: 'know',    per: 1,   cap: 25 },
-    infernal_vault:   { s: 'portal', kind: 'storage', per: 1.5, cap: 25 },
-    demon_granary:    { s: 'portal', kind: 'food',    per: 2,   cap: 25 },
-    torment_exchange: { s: 'portal', kind: 'tax',     per: 1.5, cap: 25 },
     seraph_choir:     { s: 'eden',   kind: 'morale',  per: 1,   cap: 20, zone: 'gardens' },
     garden_plenty:    { s: 'eden',   kind: 'food',    per: 3,   cap: 25, zone: 'gardens' },
     halo_library:     { s: 'eden',   kind: 'know',    per: 1.5, cap: 25, zone: 'gardens' },
     cradle_souls:     { s: 'eden',   kind: 'growth',  per: 3,   cap: 25, zone: 'gardens' },
     sky_treasury:     { s: 'eden',   kind: 'tax',     per: 2,   cap: 25, zone: 'gardens' },
+    // Expansion 3.0: the 5 Hell Abyss buildings were removed (the Abyss is now a raid in Oblivion)
     void_anchor:      { s: 'eden',   kind: 'storage', per: 2,   cap: 25, zone: 'oblivion' },
     entropy_siphon:   { s: 'eden',   kind: 'tax',     per: 3,   cap: 25, zone: 'oblivion' },
     bone_cathedral:   { s: 'eden',   kind: 'growth',  per: 2,   cap: 25, morale: 1, zone: 'oblivion' },
     // Tower of Hell summit: reward for beating the Tower Lord (floor bonuses come from exbattle.js)
-    tower_summit:     { s: 'portal', kind: 'food',    per: 10,  cap: 1,   also: { tax: 10, storage: 10 }, morale: 5, zone: 'tower' },
+    tower_summit:     { s: 'portal', kind: 'food',    per: 0,   cap: 0,   zone: 'tower' },
 };
 export function exCount(key){
     let b = exBuildings[key];
@@ -181,7 +184,7 @@ function aStats(){
         if (l >= 10){ divine++; }
     });
     ['barren_soil','red_tape','gloom_age','cramped','gauntlet','land_limit','dark_ages','doomsday','total_collapse','hell_siege','eden_gate',
-     'plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path'].forEach(function(a){
+     'plague','endless_night','iron_rule','last_light','abyssal_path','pilgrim_path','rationed'].forEach(function(a){
         if (achieve[a] && achieve[a].l > 0){ exp++; }
     });
     return { stars, divine, exp };
@@ -229,25 +232,30 @@ function milestoneBonus(kind){
 // ---------------------------------------------------------------- totals used by the game
 // Bonus multiplier for food / storage / army / tax / growth, and Knowledge cost multiplier for 'know'
 export function exBonus(kind){
-    let trial = global.race && global.race['divine_trial'];
+    // Trial of the Gods and Rationed Stars turn prestige bonuses off
+    let trial = global.race && (global.race['divine_trial'] || global.race['rationed']);
     let perk = 0;
     if (!trial){
         Object.keys(exPerkData).forEach(function(a){
             if (exPerkData[a].t === kind){ perk += lvl(a) * exPerkData[a].v; }
         });
     }
-    let pct = perk + milestoneBonus(kind) + buildingBonus(kind) + exHooks.modeBonus(kind) + exHooks.eventBonus(kind);
+    let pct = perk + (trial ? 0 : milestoneBonus(kind)) + buildingBonus(kind) + exHooks.modeBonus(kind) + exHooks.eventBonus(kind) + exHooks.permBonus(kind) + exHooks.petBonus(kind) + exHooks.govBonus(kind) + exHooks.arpaBonus(kind);
     if (kind === 'know'){
         return Math.max(0.5, 1 - pct / 100);
     }
     return 1 + pct / 100;
 }
 export function exMoraleBonus(){
-    return milestoneBonus('morale') + buildingBonus('morale') + exHooks.eventBonus('morale');
+    return milestoneBonus('morale') + buildingBonus('morale') + exHooks.eventBonus('morale') + exHooks.permBonus('morale') + exHooks.petBonus('morale') + exHooks.arpaBonus('morale');
+}
+// Expansion 3.0: perks that raise the lowest your morale can fall
+export function exMinMorale(){
+    return exHooks.permBonus('minmorale') + exHooks.eventBonus('minmorale') + exHooks.petBonus('minmorale') + exHooks.arpaBonus('minmorale');
 }
 // Reset rewards (Plasmids, Phage, Dark Energy...): milestones and the Extinction perk
 export function exRewardMult(){
-    let pct = milestoneBonus('reward') + exHooks.eventBonus('reward');
+    let pct = milestoneBonus('reward') + exHooks.eventBonus('reward') + exHooks.permBonus('reward');
     if (!(global.race && global.race['divine_trial'])){
         pct += lvl('extinction_event') * exPerkData.extinction_event.v;
     }
@@ -285,6 +293,7 @@ const scenarioArt = {
     iron_rule: '<rect width="64" height="64" rx="10" fill="#2a2a2e"/><path d="M14 40l4-20 8 10 6-14 6 14 8-10 4 20z" fill="#9aa3ad" stroke="#d9dee3" stroke-width="1.5"/><rect x="14" y="40" width="36" height="6" fill="#6c757d"/><g fill="none" stroke="#c0c6cc" stroke-width="2.5"><ellipse cx="20" cy="53" rx="4" ry="3"/><ellipse cx="28" cy="53" rx="4" ry="3"/><ellipse cx="36" cy="53" rx="4" ry="3"/><ellipse cx="44" cy="53" rx="4" ry="3"/></g>',
     abyssal_path: '<rect width="64" height="64" rx="10" fill="#2a0505"/><path d="M8 58 L22 30 L30 44 L40 22 L56 58z" fill="#140202"/><path d="M26 58 Q32 40 38 58z" fill="#ff6a2b"/><path d="M20 14 l6 6 6-8 6 8 6-6 -2 12 h-20z" fill="#ffb347" stroke="#ffdf9a" stroke-width="1"/>',
     pilgrim_path: '<rect width="64" height="64" rx="10" fill="#e9f3ff"/><g fill="#fff"><ellipse cx="18" cy="48" rx="14" ry="5"/><ellipse cx="46" cy="52" rx="16" ry="5"/></g><path d="M20 50 L28 42 L34 36 L40 28 L46 20" stroke="#c9a43b" stroke-width="3" fill="none" stroke-dasharray="3 2"/><circle cx="48" cy="14" r="7" fill="#ffd66b"/><ellipse cx="48" cy="14" rx="11" ry="3" fill="none" stroke="#ffd66b" stroke-width="1.5"/>',
+    rationed: '<rect width="64" height="64" rx="10" fill="#0d1526"/><circle cx="12" cy="12" r="1.3" fill="#fff"/><circle cx="52" cy="18" r="1" fill="#fff"/><circle cx="44" cy="8" r="1.2" fill="#fff"/><path d="M32 8 l7 16 -7 -4 -7 4z" fill="#d9dee3"/><rect x="29" y="20" width="6" height="14" fill="#b0bec5"/><path d="M32 34 l-4 8 h8z" fill="#ff7043"/><rect x="12" y="44" width="40" height="12" rx="2" fill="#5d4037"/><path d="M12 50 H52 M24 44 V56 M40 44 V56" stroke="#3e2723" stroke-width="1.5"/><text x="32" y="53" fill="#ffd54f" font-size="7" text-anchor="middle" font-family="sans-serif">1/2</text>',
     last_light: '<rect width="64" height="64" rx="10" fill="#120d08"/><circle cx="32" cy="22" r="14" fill="#ffb347" opacity=".18"/><path d="M32 8c5 7 7 11 7 15a7 7 0 0 1-14 0c0-4 2-8 7-15z" fill="#ffcf5c"/><path d="M32 15c2 4 3 6 3 8a3 3 0 0 1-6 0c0-2 1-4 3-8z" fill="#fff4c2"/><rect x="26" y="30" width="12" height="24" rx="2" fill="#efe6d2"/><path d="M20 56h24" stroke="#8a7a5c" stroke-width="3" stroke-linecap="round"/>'
 };
 export function exScenarioArt(s, size){
