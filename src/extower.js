@@ -349,7 +349,16 @@ export function eclipseState(){
     ['floor','golems','stones','active','buy'].forEach(function(k){ if (typeof st[k] !== 'number'){ st[k] = 0; } });
     if (!st.up || typeof st.up !== 'object'){ st.up = {}; }
     if (!st.buy){ st.buy = 1; }
+    if (!Array.isArray(st.feed)){ st.feed = []; }
     return st;
+}
+// Temple log: the newest lines first (the last one is also kept in st.log)
+function eclLog(msg){
+    let st = eclipseState();
+    if (!st){ return; }
+    st.log = msg;
+    st.feed.unshift({ d: global.stats.days || 0, m: msg });
+    if (st.feed.length > 8){ st.feed.length = 8; }
 }
 // Open once the Sphinx is dealt with: bribed, or its riddle answered (most players answer it and never bribe)
 export function eclipseVisible(){ return (global.tech['sphinx_bribe'] >= 1 || global.tech['hell_spire'] >= 8) && !global.race['warlord'] ? true : false; }
@@ -373,6 +382,7 @@ export function golemBuy(n){
         st.golems++; made++;
     }
     if (made > 0){
+        eclLog(loc('ex3_ecl_log_golem',[made, st.golems]));
         let a = arenaGet('eclipse');
         if (a){ arenaAddAllies(a, Object.assign({ n: made }, golemStats())); }
     }
@@ -399,6 +409,7 @@ export function eclipseUpBuy(k){
     if (st.stones < c){ return false; }
     st.stones -= c;
     st.up[k] = (st.up[k] || 0) + 1;
+    eclLog(loc('ex3_ecl_log_up',[loc(`ex3_${k}`), st.up[k]]));
     let a = arenaGet('eclipse');
     if (a){ a.units.forEach(function(u){ if (u.side === 'ally'){ let g = golemStats(); u.power = g.power; u.rate = g.rate; } }); }
     return true;
@@ -449,7 +460,9 @@ function eclipseStep(a, dt){
         st.stones += gain;
         let s = ex3();
         s.eclipse_best = Math.max(s.eclipse_best, st.floor);
+        eclLog(loc(st.floor % 10 === 0 ? 'ex3_ecl_log_boss' : 'ex3_ecl_log_floor',[st.floor, gain]));
         if (st.floor === 50){
+            eclLog(loc('ex3_pyramid_found'));
             messageQueue(loc('ex3_pyramid_found'),'special',false,['progress','hell']);
             if (towerHooks.renderEclipse){ setTimeout(towerHooks.renderEclipse, 200); }
         }
@@ -555,15 +568,15 @@ function pyramidStep(a, dt){
         if (n.kind === 'dead'){
             let gain = 5 + n.depth * 2;
             st.stones += gain;
-            st.log = loc('ex3_pyr_dead',[gain]);
+            eclLog(loc('ex3_pyr_dead',[gain]));
         }
         else if (n.kind === 'center'){
             p.pharaoh = true;
-            st.log = loc('ex3_pharaoh_dead');
+            eclLog(loc('ex3_pharaoh_dead'));
             messageQueue(st.log,'special',false,['progress']);
         }
         else {
-            st.log = n.kids.length ? loc('ex3_pyr_cleared') : loc('ex3_pyr_dead',[0]);
+            eclLog(n.kids.length ? loc('ex3_pyr_cleared') : loc('ex3_pyr_dead',[0]));
         }
         setTimeout(function(){ arenaRemove('pyramid'); if (towerHooks.renderEclipse){ towerHooks.renderEclipse(); } }, 1500);
     }
@@ -750,6 +763,11 @@ export function drawEclipseTab(){
         </div>
         <div class="has-text-advanced">${loc('ex3_golem_info')}</div>
         <div class="has-text-advanced">{{ info() }}</div>
+        <h3 class="has-text-warning" style="margin-top:.6rem">${loc('ex3_ecl_log_title')}</h3>
+        <div style="border:1px solid rgba(200,170,90,.35);border-radius:6px;padding:.3rem .5rem;max-height:9.5rem;overflow-y:auto;font-size:.9rem">
+            <div v-if="!feed().length" class="has-text-advanced">${loc('ex3_ecl_log_empty')}</div>
+            <div v-for="(l, i) in feed()" :key="i" :class="i === 0 ? 'has-text-success' : 'has-text-advanced'">{{ l.text }}</div>
+        </div>
         <h3 class="has-text-warning" style="margin-top:.6rem">${loc('ex3_eclipse_ups')}</h3>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.4rem">
             <div v-for="u in ups()" :key="u.k" style="border:1px solid rgba(200,170,90,.5);border-radius:6px;padding:.3rem .5rem">
@@ -772,6 +790,7 @@ export function drawEclipseTab(){
                 return loc('ex3_golem_buy',[Object.keys(c).map(r => `${fmt(c[r])} ${global.resource[r] ? global.resource[r].name : r}`).join(', ')]);
             },
             go(){ eclipseStart(); this.t.n++; },
+            feed(){ this.t.n; return (st.feed || []).map(l => ({ text: `${loc('ex3_ecl_log_day',[l.d])} ${l.m}` })); },
             info(){ this.t.n; return loc('ex3_eclipse_status',[st.floor, ex3().eclipse_best, fmt(st.stones), fmt(golemStats().power)]); },
             ups(){
                 this.t.n;

@@ -12889,5 +12889,12 @@
   "map_zoom_in": "Zoom in",
   "map_zoom_out": "Zoom out",
   "map_zoom_fit": "Fit",
-  "map_zoom_tip": "(Ctrl + mouse wheel also zooms)"
+  "map_zoom_tip": "(Ctrl + mouse wheel also zooms)",
+  "ex3_ecl_log_title": "Temple log",
+  "ex3_ecl_log_empty": "Nothing has happened yet. Build a golem and start descending.",
+  "ex3_ecl_log_day": "Day %0:",
+  "ex3_ecl_log_floor": "Floor %0 cleared: +%1 Eclipse Stones.",
+  "ex3_ecl_log_boss": "Floor %0: the Temple Guardian falls! +%1 Eclipse Stones.",
+  "ex3_ecl_log_golem": "%0 golem(s) built. You now have %1.",
+  "ex3_ecl_log_up": "%0 raised to level %1."
 }

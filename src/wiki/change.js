@@ -3,6 +3,14 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.3`,
+        date: `12/17/2026`,
+        changes: [
+            `Eclipse Temple log: the temple page now has a live log of what happened, with the day: floors cleared and Eclipse Stones earned, Temple Guardians defeated, golems built, upgrades bought, finding the Pyramid and Pyramid rooms.`,
+            `You can scroll all the way down in every sub tab again (the Tower of Hell rewards and other things at the bottom were cut off behind the footer).`
+        ]
+    },
+    {
         version: `3.0.2`,
         date: `12/17/2026`,
         changes: [
