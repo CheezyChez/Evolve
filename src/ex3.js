@@ -85,6 +85,8 @@ const css = `
 .ex-card.ex-maxed { border-color: #d4af37 !important; }
 .ex-card.ex-maxed .button { color: #d4af37 !important; }
 .ex-card .ex-need { color: #e05555; font-size: .8rem; }
+.arpaProject .buy .button.ex-arpa-can { border-color: #2fbf71 !important; color: #2fbf71 !important; }
+.arpaProject .buy .button.ex-arpa-cant { opacity: .5 !important; color: #e05555 !important; border-style: dashed !important; }
 .main .resTabs > section { padding-bottom: 6rem; }
 #popper.ex-sticky { pointer-events: auto; max-height: 70vh; overflow-y: auto; }
 body.ex-lite .ex-art, body.ex-lite .ex-banner, body.ex-lite svg.ex-icon, body.ex-lite .ex-pic { display: none !important; }

@@ -3,6 +3,13 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.7`,
+        date: `12/17/2026`,
+        changes: [
+            `ARPA projects show what you can pay for: the 1%, 10%, 25% and finish buttons are green when you have enough resources right now, and dimmed red with a dashed border when you don't.`
+        ]
+    },
+    {
         version: `3.0.6`,
         date: `12/17/2026`,
         changes: [

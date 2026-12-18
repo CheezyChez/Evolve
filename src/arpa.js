@@ -2757,6 +2757,29 @@ export function arpaProjectCosts(id,project){
     return cost;
 }
 
+// Expansion: ARPA project buttons show what you can pay for right now (green) and what you can't (dimmed red)
+export function exArpaAfford(){
+    if (typeof document === 'undefined' || !global.arpa){ return; }
+    Object.keys(arpaProjects).forEach(function(project){
+        let el = document.getElementById(`arpa${project}`);
+        if (!el || el.offsetParent === null || !global.arpa[project]){ return; }
+        let costs = arpaAdjustCosts(arpaProjects[project].cost);
+        let left = 100 - (global.arpa[project].complete || 0);
+        [1, 10, 25, 100].forEach(function(id){
+            let btn = el.querySelector(`button.x${id}`);
+            if (!btn){ return; }
+            let inc = id === 100 ? left : Math.min(id, left);
+            let ok = inc > 0 && Object.keys(costs).every(function(res){
+                let need = +(costs[res]() * (inc / 100)).toFixed(0);
+                return need <= 0 || (global.resource[res] && global.resource[res].amount >= need);
+            });
+            btn.classList.toggle('ex-arpa-can', ok);
+            btn.classList.toggle('ex-arpa-cant', !ok);
+        });
+    });
+}
+if (typeof window !== 'undefined'){ setInterval(exArpaAfford, 1000); }
+
 function updateTrades() {
     Object.keys(global.resource).forEach(function (res){
         vBind({el: `#market-${res}`},'update');
