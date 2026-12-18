@@ -175,7 +175,13 @@ const government_desc = (function(type){
         concord: loc('govern_concord_effect',govEffect.concord()),
     };
     let effect = desc[type];
-    if (govV2() && type !== 'anarchy' && effect){ effect += ` ${loc('govern_v2_note')}`; }
+    if (govV2() && type !== 'anarchy' && effect){
+        if (govTier() >= 3){
+            let pk = govV3Perk[type];
+            effect += ` ${loc('govern_v3_note')}` + (pk ? ` ${loc(`govern_v3_perk_${pk[0]}`,[pk[1]])}` : '');
+        }
+        else { effect += ` ${loc('govern_v2_note')}`; }
+    }
     if (global.race.universe === 'evil'){
         switch (type){
             case 'autocracy':
@@ -334,13 +340,27 @@ const govV2Kinds = {
     ecotopia: 'bbd', concord: 'bbbbb'
 };
 export function govV2(){ return global.tech['gov_v2'] ? true : false; }
+export function govTier(){ return global.tech['gov_v2'] ? global.tech.gov_v2 + 1 : 1; }
+// Government III (Government Reforms II): one extra perk for each government (kind: exBonus kind or 'morale', value)
+export const govV3Perk = {
+    autocracy: ['army', 10], democracy: ['morale', 5], oligarchy: ['tax', 10], theocracy: ['morale', 5], republic: ['tax', 10],
+    socialist: ['food', 10], corpocracy: ['tax', 15], technocracy: ['know', 5], federation: ['growth', 10], magocracy: ['know', 5],
+    dictator: ['army', 10], tribal: ['food', 10], stratocracy: ['army', 10], meritocracy: ['know', 5], ecotopia: ['growth', 10],
+    concord: ['morale', 5]
+};
+function govV3(kind){
+    if (govTier() < 3 || !global.civic || !global.civic.govern){ return 0; }
+    let pk = govV3Perk[global.civic.govern.type];
+    return pk && pk[0] === kind ? pk[1] : 0;
+}
 Object.keys(govV2Kinds).forEach(function(k){
     let base = govEffect[k];
     govEffect[k] = function(){
         let r = base.apply(this, arguments);
         if (!govV2()){ return r; }
         let kinds = govV2Kinds[k];
-        return r.map(function(v, i){ return kinds[i] === 'd' ? Math.round(v * 50) / 100 : Math.round(v * 125) / 100; });
+        let up = govTier() >= 3 ? 150 : 125, down = govTier() >= 3 ? 25 : 50;
+        return r.map(function(v, i){ return kinds[i] === 'd' ? Math.round(v * down) / 100 : Math.round(v * up) / 100; });
     };
 });
 
@@ -348,6 +368,11 @@ Object.keys(govV2Kinds).forEach(function(k){
 exHooks.govBonus = function(kind){
     if (!global.civic || !global.civic.govern){ return 0; }
     let t = global.civic.govern.type;
+    let v3 = govV3(kind);
+    if (v3){ return v3 + govBonusBase(t, kind); }
+    return govBonusBase(t, kind);
+};
+function govBonusBase(t, kind){
     let e;
     switch (t){
         case 'tribal': e = govEffect.tribal(); return kind === 'food' ? e[1] : (kind === 'tax' ? -e[2] : 0);
@@ -360,6 +385,9 @@ exHooks.govBonus = function(kind){
 };
 export function exGovMorale(){
     if (!global.civic || !global.civic.govern){ return 0; }
+    return govV3('morale') + exGovMoraleBase();
+}
+function exGovMoraleBase(){
     switch (global.civic.govern.type){
         case 'tribal': return govEffect.tribal()[0];
         case 'stratocracy': return -govEffect.stratocracy()[1];
@@ -391,7 +419,7 @@ function government(govern){
         data: global.civic['govern'],
         filters: {
             govern(type){
-                let v2 = govV2() && type !== 'anarchy' ? ' II' : '';
+                let v2 = govV2() && type !== 'anarchy' ? (govTier() >= 3 ? ' III' : ' II') : '';
                 if (global.race.universe === 'evil' && type === 'democracy'){ return loc(`govern_managed_democracy`) + v2; } 
                 return loc(`govern_${type}`) + v2;
             },

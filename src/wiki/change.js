@@ -3,6 +3,13 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.17`,
+        date: `12/17/2026`,
+        changes: [
+            `Government III: Government Reforms II (after Government Reforms, once the Demon Lord is beaten or the Edenic Realm is reached, 5,000,000 Knowledge) upgrades every government to its III tier: bonuses +50%, drawbacks cut to a quarter, and one extra perk each (for example Autocracy III +10% army, Democracy III +5 morale, Corpocracy III +15% taxes, Federation III +10% growth).`
+        ]
+    },
+    {
         version: `3.0.16`,
         date: `12/17/2026`,
         changes: [

@@ -12947,5 +12947,14 @@
   "tech_ex_gov_effect": "Allows your people to form a new type of government: %0.",
   "tech_ex_gov_reform": "Government Reforms",
   "tech_ex_gov_reform_effect": "Reforms every type of government into its stronger II tier: all of its bonuses are 25% bigger and all of its drawbacks are halved.",
-  "govern_v2_note": "(Reformed II tier: bonuses +25%, drawbacks halved.)"
+  "govern_v2_note": "(Reformed II tier: bonuses +25%, drawbacks halved.)",
+  "tech_ex_gov_reform2": "Government Reforms II",
+  "tech_ex_gov_reform2_effect": "Reforms every type of government into its III tier: bonuses are 50% bigger, drawbacks are cut to a quarter, and each government gains one extra perk.",
+  "govern_v3_note": "(Reformed III tier: bonuses +50%, drawbacks cut to a quarter.)",
+  "govern_v3_perk_army": "III perk: +%0% army strength.",
+  "govern_v3_perk_morale": "III perk: +%0 morale.",
+  "govern_v3_perk_tax": "III perk: +%0% tax income.",
+  "govern_v3_perk_food": "III perk: +%0% food production.",
+  "govern_v3_perk_know": "III perk: -%0% Knowledge costs.",
+  "govern_v3_perk_growth": "III perk: +%0% population growth."
 }

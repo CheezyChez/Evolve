@@ -3218,6 +3218,29 @@ const techs = {
             return false;
         }
     },
+    // Government III: a second reform, very late (after the Demon Lord is beaten or the Edenic Realm is reached)
+    ex_gov_reform2: {
+        id: 'tech-ex_gov_reform2',
+        title: loc('tech_ex_gov_reform2'),
+        desc: loc('tech_ex_gov_reform2'),
+        category: 'government',
+        era: 'tauceti',
+        reqs: { gov_v2: 1 },
+        condition(){
+            return (global.tech['waygate'] && global.tech.waygate >= 3) || global.tech['edenic'] ? true : false;
+        },
+        grant: ['gov_v2',2],
+        cost: {
+            Knowledge(){ return 5000000; }
+        },
+        effect: loc('tech_ex_gov_reform2_effect'),
+        action(){
+            if (payCosts($(this)[0])){
+                return true;
+            }
+            return false;
+        }
+    },
     // Expansion 3.0 governments are researched later on (they used to be open from the start)
     ex_gov_eco: {
         id: 'tech-ex_gov_eco',
