@@ -15,13 +15,14 @@ const extraInformation = {
 };
 
 export function projectsPage(content){
-    content.append(`<div class="header has-text-warning">${loc('wiki_arpa_projects')}</div>`);
+    content.append(`<div class="header has-text-warning">${loc('wiki_arpa_projects')}</div><p>${loc('wiki_arpa_fork_intro')}</p>`);
 
     let mainContent = $(`<div></div>`);
     let projectContent = sideMenu('create',mainContent);
     content.append(mainContent);
 
     Object.keys(arpaProjects).forEach(function (project){
+        if (project === 'ex_hotel'){ return; }
         let info = $(`<div id="${project}" class="infoBox"></div>`);
         projectContent.append(info);
         projectDesc(info,project);

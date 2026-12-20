@@ -1,3 +1,5 @@
+import { appendExpansionReference, skilledReferenceTable } from './expansion.js';
+import { skilledRuns, campaignRoute } from './../skilled.js';
 import { global } from './../vars.js';
 import { loc } from './../locale.js';
 import { actions, wardenLabel } from './../actions.js';
@@ -24,7 +26,8 @@ export function challengesPage(content){
     }
     
     {
-        infoBoxBuilder(mainContent,{ name: 'skilled', template: 'challenges', paragraphs: 4, h_level: 2 });
+        let skill=infoBoxBuilder(mainContent,{ name: 'skilled', template: 'challenges', paragraphs: 4, h_level: 2, para_data:{3:[skilledRuns.architect.builds.join(', ')],4:[campaignRoute.map(n=>n+1).join(', ')]} });
+        skill.append(skilledReferenceTable());
         sideMenu('add','challenges-gameplay','skilled',loc('skill_title'));
     }
 
@@ -599,6 +602,8 @@ export function challengesPage(content){
             subSideMenu('add',`challenges-gameplay`,'exp_oblivion',loc('wiki_challenges_exp_oblivion'));
         }
     }
+
+    appendExpansionReference(mainContent);
 
     // Scenarios
     {   // Intro

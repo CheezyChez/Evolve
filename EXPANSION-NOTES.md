@@ -1,3 +1,13 @@
+## Version 3.0.23 wiki and changelog audit
+
+The in-game changelog now includes versions 3.0.21–3.0.23, marked Unreleased until reviewed. The current wiki and Veil/Oblivion tooltips no longer claim that entering Void locks Apotheosis, that the Tower has 100 floors, that permanent upgrades reset, or that Apotheosis awards a single Plasmid. The removed Hell Abyss buff buildings and Void Construct mode are no longer described as current content.
+
+Added reference sections for shops, Eclipse/Pyramid progression, ARPA housing and routes, power sources, species, save tools and achievement progress. Shop costs and caps, Tower floor counts, power output and Skilled Run tier tables read the game definitions. The reset introduction counts all 17 endings. The species wiki has names and evolution help for the new genera, and the retired Grand Hotel is omitted from the current ARPA project catalog.
+
+The reward audit found a functional mismatch too. Apotheosis still fell through to the original fallback constants, so its advertised Phage reward was zero. It now shares Ascension base constants before its existing extra Apotheosis multipliers. Explicit calculator inputs now use the same effective-star and Plasmid-cap scaling as the game. A combined Apotheosis calculator estimates all four rewards. Regression checks compare live and explicit-input results at all ten star levels in four universes and require positive Phage.
+
+Older development notes below are historical. Use the current wiki for present rules. No deployment is included.
+
 ## Version 3.0.22 verification follow-up
 
 Additional testing found and repaired the following failures.
@@ -33,6 +43,10 @@ Validation
 Limits
 
 Physical Chromebook performance, full end-to-end late-game balance, and live multiplayer synchronization still need playtesting. First-two admin eligibility now triggers at the new Oblivion ending using the existing counter/token integration. The counter provides no transactional, retry-safe allocation guarantee. A client-side save cannot conceal an admin marker from its owner. A trusted service is required for reliable global allocation. No live admin claims were consumed during testing.
+
+## Historical implementation notes
+
+These older notes describe earlier development copies and may name retired content or launch paths.
 
 # Evolve – Challenge Expansion (modified copy)
 

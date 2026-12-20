@@ -435,6 +435,7 @@ export function messageQueue(msg,color,dnr,tags,reload){
         }
     }
     tags.forEach(function (tag){
+        if (!Array.isArray(message_logs[tag])){ message_logs[tag] = []; }
         message_logs[tag].unshift({ msg: msg, color: color });
         if (message_logs[tag].length > global.settings.msgFilters[tag].max){
             message_logs[tag].pop();
@@ -1628,6 +1629,7 @@ export function getResetConstants(type, inputs){
             break;
         case 'ascend':
         case 'terraform':
+        case 'apotheosis':
             rc.pop_divisor = 1.15;
             rc.k_inc = 30000;
             rc.k_mult = 1.008;
@@ -1712,7 +1714,7 @@ export function calcPrestige(type,inputs){
     let plasmid_cap = rc.plasmid_cap;
 
     if (challenge !== undefined){
-        plasmid_cap = Math.floor(plasmid_cap * (1 + (challenge + (inputs.tp ? 1 : 0)) / 8));
+        plasmid_cap = Math.floor(plasmid_cap * (1 + (exCapStars(challenge + 1) - (inputs.tp ? 0 : 1)) / 8));
     }
     else {
         plasmid_cap = Math.floor(plasmid_cap * (1 + (exCapStars(alevel()) - (global.race['truepath'] ? 0 : 1)) / 8));
@@ -1776,7 +1778,7 @@ export function calcPrestige(type,inputs){
             pr_gain = exStarGain(alevel());
         }
         else {
-            pr_gain = challenge + 1;
+            pr_gain = exStarGain(challenge + 1);
         }
 
         if (type === 'ascend' || type === 'terraform'){

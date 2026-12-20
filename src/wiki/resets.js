@@ -1,3 +1,4 @@
+import { apotheosisReferenceCalculator } from './expansion.js';
 import { loc } from './../locale.js';
 import { universe_types } from './../space.js';
 import { infoBoxBuilder, sideMenu, createCalcSection } from './functions.js';
@@ -7,7 +8,7 @@ import { massCalc } from './mechanics.js';
 export function resetsPage(content){
     let mainContent = sideMenu('create',content);
 
-    let resets = ['mad','bioseed','blackhole','vacuum','ascension','cataclysm','terraform','infusion','apotheosis','ai','matrix','retired','eden'];
+    let resets = ['mad','bioseed','blackhole','vacuum','ascension','cataclysm','terraform','infusion','apotheosis','ai','matrix','retired','eden','extinction','abyssal','transcend','pharaoh'];
     let reset_labels = resets.map(x => `<span class="has-text-caution">${loc(`wiki_resets_${x}`)}</span>`);
 
     infoBoxBuilder(mainContent,{ name: 'intro', template: 'resets', paragraphs: 3, h_level: 2,
@@ -211,7 +212,7 @@ export function resetsPage(content){
         }
     });
     section = createCalcSection(section,'apotheosis','gain');
-    prestigeCalc(section,'supercoiled',false,'apotheosis');
+    apotheosisReferenceCalculator(section);
     sideMenu('add',`resets-prestige`,'apotheosis',loc('wiki_resets_apotheosis'));
 
     // AI Appoc

@@ -1,7 +1,40 @@
 import {} from './../vars.js';
+import { loc } from './../locale.js';
 import { clearElement } from './../functions.js';
 
 export const changeList = [
+    {
+        version: `3.0.23`,
+        date: `Unreleased`,
+        changes: [
+            `Corrected the current wiki and tooltips: entering Oblivion does not lock Apotheosis; the Tower has 15 difficulty choices with 10–38 floors; permanent upgrades survive resets; and Apotheosis grants Plasmids, Phage, Supercoiled Plasmids and Harmony.`,
+            `Added current reference sections for Eclipse research and Pyramid requirements, permanent shops, ARPA housing and routes, power buildings, species, save tools and achievement progress. Upgrade prices, caps, power output and Skilled Run tier tables are generated from the game definitions.`,
+            `Added the missing expansion and verification changelog entries. Historical entries are marked as descriptions of their own versions. Fixed the reset count and supplied new-genus names and evolution help in the species wiki. Added a combined Apotheosis projection, aligned wiki star/cap scaling with the game, corrected the fallback reward constants that had left Apotheosis Phage at zero, and fixed achievement-message initialization when loading the wiki.`
+        ]
+    },
+    {
+        version: `3.0.22`,
+        date: `Unreleased`,
+        changes: [
+            `Matched healthy reinforcements now share existing squads at the arena figure limit, preserving soldier counts and health while reducing simulation work.`,
+            `Fixed troop return caps and expedition casualty accounting; legacy Void migration now recalls deployed Abyss troops, removes the old arena and preserves new progress on later loads.`,
+            `Applied Skilled Run construction and combat-income rules to ARPA purchases, and suspended inherited expansion gene points in Skilled Runs.`,
+            `Fixed stale seasonal boss responses and duplicate tier reward checks. Expanded original-save cleaning for unsupported ancestors, genera and queued ARPA projects.`,
+            `Repaired named save slots, added inline slot-name editing and storage-error handling, and added automated regression coverage for these flows.`
+        ]
+    },
+    {
+        version: `3.0.21`,
+        date: `Unreleased`,
+        changes: [
+            `Added three Human-only Skilled Runs with five difficulty tiers: storage-limited Bioseed, construction-limited MAD, and ten campaign stages followed by Bioseed. Inherited prestige and permanent perks are suspended during these runs.`,
+            `Expanded native playable genera to five species each, added Crystalline and Aetheric genera, and added species traits and achievements. Existing administrator laboratory access supports rank-five traits outside Skilled Runs.`,
+            `Extended Oblivion beyond the Doom Engine with containment buildings, singularity research and Abyss floor 100. Apotheosis remains available after breaching the Veil; Oblivion pays twice its corresponding major reward projection. Pharaoh’s Curse now requires every room cleared at Pyramid depth 3 or deeper and awards no Supercoiled Plasmids.`,
+            `Added Eclipse and Conquest Legacy shops, alternative-path research and buildings, champion housing, new power sources, normal Hotels, and ARPA housing, capacity and trade-route improvements.`,
+            `Dungeon simulation follows accelerated time independently of rendering. Added Chromebook auto Lite defaults, picture-free combat with the Pyramid maze preserved, animation controls, save slots, editor improvements, map regions, progress displays and keyboard shortcuts.`,
+            `Seasonal bosses use real elapsed time, deployed attrition, periodic synchronization, shared-health displays, contributor rewards and small permanent tier bonuses. Removed the old tier-60 progression limit.`
+        ]
+    },
     {
         version: `3.0.20`,
         date: `12/17/2026`,
@@ -3834,6 +3867,7 @@ export const changeList = [
 export function changeLog(){
     let content = $(`#content`);
     clearElement(content);
+    content.append(`<p>${loc('wiki_changelog_history_note')}</p>`);
 
     for (let i=0; i<changeList.length; i++){
         let change = $(`<div class="infoBox"></div>`);
@@ -3867,6 +3901,7 @@ export function getTopChange(elm){
             box.append(`<div class="desc condense">${changeList[idx].changes[i]}</div>`);
         }
     }
+    box.prepend(`<p>${loc('wiki_changelog_history_note')}</p>`);
     elm.append(box);
     return elm;
 }
