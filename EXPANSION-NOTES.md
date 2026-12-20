@@ -1,3 +1,39 @@
+## Version 3.0.22 verification follow-up
+
+Additional testing found and repaired the following failures.
+
+- Repeated single-soldier reinforcements bypassed the arena's figure limit. Identically equipped, healthy reinforcements now share existing squads after the limit, retaining troop and HP totals while keeping wounded and differently equipped troops separate.
+- Snowball battles could return soldiers above garrison capacity. Expedition losses were missing from death accounting. Returns are capped, and expedition casualties are counted once.
+- Restarting a legacy Void save could leave a live Abyss arena and strand its deployed soldiers. Migration now recalls the expedition, removes its arena, resets run-specific Void research and structures, and preserves permanent rewards. Running the migration again leaves new progress intact.
+- ARPA construction bypassed the Architect construction budget and combat-only income ledger. Successful ARPA segments now consume construction budget, purchases stop at the limit, and unpaid positive resource changes cannot fund ARPA purchases.
+- The custom-race score still included stored expansion genes during Skilled Runs. Those inherited points are now suspended too.
+- Cleaned saves could retain unsupported ancestor names, genera and queued ARPA projects. These references now convert to original-game equivalents or are removed.
+- Responses or failures from an old seasonal boss request could overwrite the new season's state. Stale responses are ignored, and the next season can synchronize immediately. Tests cover duplicate reward checks and casualty accounting without contacting the live shared counter.
+- Save slots raised an error because the status-message helper was missing. The helper is imported, names are editable inline, and storage failures are reported. Slot tests preserve a backup before load and cover cancellation and empty slots.
+
+See [TESTING.md](TESTING.md) for reproducible checks, measured performance and the limits of this verification. Source and built game/wiki are included for review. No deployment was performed.
+
+## Version 3.0.21
+
+This update adds the requested progression systems and repairs the expansion's combat, performance, UI, and save flows.
+
+- Three Human-only Skilled Runs, each with five difficulty settings. Storage and campaign runs finish at Bioseed. Architect finishes at MAD within a lifetime construction budget. Campaign has ten stages, captured recruits, fixed rival order, and combat-only supplies. Existing prestige, achievements, genes, Blood upgrades and Pillars are suspended and restored after the run. Field Archives provide an additional Knowledge storage option.
+- Every native playable genus has five species, excluding hybrids, custom races, and special scenario species. Crystalline and Aetheric are new genera. New species have functional traits and achievements. Admin trait level five and unlimited laboratory genes are supported outside Skilled Runs.
+- Eclipse Stones and Fortress Seals buy permanent upgrades in ARPA Genetics. Champion housing and cost creep constrain Endless Ascent. Eclipse progression requires research and Temple buildings, and Pharaoh reset requires a completed third Pyramid depth. Abyss has paired minibosses on floors ending in five and a boss every tenth floor.
+- Oblivion has a longer building and research sequence with story messages. Legacy saves at the old ending restart the Void progression and receive the Blessed Essence needed for Apotheosis. Apotheosis remains available after entering Void. New alternative-path research and buildings distinguish Abyssal and Pilgrim progression. New wind, orbital, stellar, and Hell generators supply MW.
+- Dungeon simulation follows the current time speed while visuals render independently. World boss combat uses real time, displays shared HP, loses soldiers, retries network checks, scales without the old tier cap, and awards small permanent bonuses plus participant rewards. Returning expedition, Tower, and boss troops respect garrison capacity.
+- Lite mode automatically defaults on for ChromeOS and can be changed manually. Pictures and combat canvases are removed while combat controls and the Pyramid maze remain usable. Animation controls, three named save slots, pet interaction, keyboard shortcuts, map regions, ARPA caps, housing, storage and route improvements are included.
+- Achievement progress distinguishes the current and best prior runs, failed conditions and unavailable goals. Saved completion records backfill supported missed achievements. Permanent upgrades and milestones appear with Stats perks. The wiki documents custom resets and Skilled Runs.
+- The save editor displays the original decoded save beside a selectable section, repairs accidentally removed fields and writes the edited code to browser storage. The cleaner restores suspended Skilled Run progress, converts unsupported species to Human, removes fork assets and clamps native traits to the original game's limits.
+
+Validation
+
+`npm test` runs focused regressions for dungeon simulation, Pyramid state, boss recall, tier progression, champion housing, permanent shops, Skilled Run isolation and income, all ten campaign stages, five species per genus, tier-five traits, and save cleaning. `npm run build` builds the game and wiki. The browser checks covered normal startup, editing/writing/reloading a save, starting a Human campaign run and winning combat, and importing a cleaned save into the original v1.4.10 game. The compatibility test used that game's original game code with the same dependency versions served locally because its CDN requests stalled.
+
+Limits
+
+Physical Chromebook performance, full end-to-end late-game balance, and live multiplayer synchronization still need playtesting. First-two admin eligibility now triggers at the new Oblivion ending using the existing counter/token integration. The counter provides no transactional, retry-safe allocation guarantee. A client-side save cannot conceal an admin marker from its owner. A trusted service is required for reliable global allocation. No live admin claims were consumed during testing.
+
 # Evolve – Challenge Expansion (modified copy)
 
 The original game is untouched in `Evolve-master`. Everything here is a copy with additions.

@@ -1,7 +1,10 @@
+import { registerPathContent } from './path-content.js';
+import { expansionSpecies, expansionGenera } from './species.js';
+import { campaignRoute, skilled, skilledRuns, skilledSelect, skilledBegin, skilledSetup, skilledCanBuild, skilledPaid, skilledEnforceIncome } from './skilled.js';
 import { global, save, seededRandom, webWorker, keyMultiplier, keyMap, srSpeak, sizeApproximation, p_on, support_on, int_on, gal_on, spire_on, tmp_vars, setupStats, callback_queue } from './vars.js';
 import { loc } from './locale.js';
 import { expPrestigeReq, expPrestige, landInfo, landWarMax, landRegionUnlocked, infLevel, isLandBuilding, landWeight, landSpaceRegion } from './functions.js';
-import { timeCheck, timeFormat, vBind, popover, clearPopper, flib, tagEvent, clearElement, costMultiplier, darkEffect, genCivName, powerModifier, powerCostMod, calcPrestige, adjustCosts, modRes, messageQueue, buildQueue, format_emblem, shrineBonusActive, calc_mastery, calcPillar, calcGenomeScore, getShrineBonus, eventActive, easterEgg, getHalloween, trickOrTreat, deepClone, hoovedRename, get_qlevel } from './functions.js';
+import { timeCheck, timeFormat, vBind, popover, clearPopper, flib, tagEvent, clearElement, costMultiplier, spaceCostMultiplier, darkEffect, genCivName, powerModifier, powerCostMod, calcPrestige, adjustCosts, modRes, messageQueue, buildQueue, format_emblem, shrineBonusActive, calc_mastery, calcPillar, calcGenomeScore, getShrineBonus, eventActive, easterEgg, getHalloween, trickOrTreat, deepClone, hoovedRename, get_qlevel } from './functions.js';
 import { unlockAchieve, challengeIcon, alevel, universeAffix, checkAdept } from './achieve.js';
 import { races, traits, genus_def, neg_roll_traits, randomMinorTrait, cleanAddTrait, combineTraits, biomes, planetTraits, setJType, altRace, setTraitRank, setImitation, shapeShift, basicRace, fathomCheck, traitCostMod, renderSupernatural, blubberFill, traitRank } from './races.js';
 import { defineResources, unlockCrates, unlockContainers, crateValue, containerValue, galacticTrade, spatialReasoning, resource_values, initResourceTabs, marketItem, containerItem, tradeSummery, faithBonus, templePlasmidBonus, faithTempleCount } from './resources.js';
@@ -19,7 +22,7 @@ import { defineGovernor, govActive, removeTask, gov_tasks } from './governor.js'
 import { bioseed } from './resets.js';
 import { loadTab } from './index.js';
 import { perkRank } from './functions.js';
-import { exScenarioList, exScenarioUnlocked, exScenarioArt } from './expansion2.js';
+import { exHooks, towerHooks, exScenarioList, exScenarioUnlocked, exScenarioArt } from './expansion2.js';
 
 export const actions = {
     evolution: {
@@ -1426,6 +1429,31 @@ export const actions = {
                 return false;
             },
             queue_complete(){ return 0; }
+        },
+        ex_field_archive: {
+            id: 'city-ex_field_archive', title(){ return loc('skill_archive'); }, desc(){ return loc('skill_archive_desc'); },
+            category: 'science', reqs: { science: 1 }, condition(){ return !!skilled(); },
+            cost: { Money(offset){ return costMultiplier('ex_field_archive',offset,200,1.1); }, Lumber(offset){ return costMultiplier('ex_field_archive',offset,20,1.1); } },
+            effect(){ return loc('plus_max_resource',[5000,loc('resource_Knowledge_name')]); },
+            action(){ if (payCosts(this)){ incrementStruct(this); return true; } return false; },
+            struct(){ return { d: { count: 0 }, p: ['ex_field_archive','city'] }; }
+        },
+        ex_hotel: {
+            id: 'city-ex_hotel',
+            title(){ return loc('ex_city_hotel'); },
+            desc(){ return loc('ex_city_hotel_desc'); },
+            category: 'residential',
+            reqs: { high_tech: 6 },
+            not_trait: ['cataclysm','lone_survivor'],
+            cost: {
+                Money(offset){ return costMultiplier('ex_hotel', offset, 1500000, 1.35); },
+                Plywood(offset){ return costMultiplier('ex_hotel', offset, 30000, 1.35); },
+                Brick(offset){ return costMultiplier('ex_hotel', offset, 30000, 1.35); }
+            },
+            effect(){ return loc('plus_max_resource',[20,loc('citizen')]); },
+            action(){ if (payCosts($(this)[0])){ incrementStruct($(this)[0]); return true; } return false; },
+            struct(){ return { d: { count: 0 }, p: ['ex_hotel','city'] }; },
+            citizens(){ return 20; }
         },
         basic_housing: {
             id: 'city-basic_housing',
@@ -4516,6 +4544,34 @@ function expansionChallenges(){
     return list;
 }
 
+function skilledSelectionPanel(){
+    if (!global.settings.exSkillMode){ global.settings.exSkillMode = 'storage'; }
+    if (!global.settings.exSkillTier){ global.settings.exSkillTier = 1; }
+    $('#evolution').append(`<div id="skilledSelection" class="evolving-section">
+        <h3 class="has-text-warning">${loc('skill_title')}</h3>
+        <p>${loc('skill_rules')}</p>
+        <select class="input" v-model="s.exSkillMode"><option v-for="mode in modes" :value="mode">{{ name(mode) }}</option></select>
+        <select class="input" v-model.number="s.exSkillTier"><option v-for="tier in 5" :value="tier">{{ tier }}</option></select>
+        <p>{{ description() }}</p>
+        <button class="button" @click="select()">${loc('skill_select')}</button>
+        <button class="button" v-if="r.ex_skill" @click="clear()">${loc('skill_clear')}</button>
+    </div>`);
+    vBind({el: '#skilledSelection', data: { s: global.settings, r: global.race, modes: Object.keys(skilledRuns) }, methods: {
+        name(mode){ return loc(`skill_${mode}`); },
+        description(){ return loc(`skill_${this.s.exSkillMode}_desc`); },
+        select(){ skilledSelect(this.s.exSkillMode,this.s.exSkillTier); setChallengeScreen(); },
+        clear(){ delete global.race.ex_skill; setChallengeScreen(); }
+    }});
+}
+exHooks.skillStatus = function(){
+    let run = skilled();
+    if (!run || !run.started){ $('#skilledStatus').remove(); return; }
+    if (!$('#skilledStatus').length){ $('#resources').append('<div id="skilledStatus" class="has-text-warning"></div>'); }
+    let status = `${loc('skill_' + run.mode)} ${run.tier}/5 · ${run.builds} ${loc('skill_builds')}`;
+    if (run.mode === 'architect'){ status += ` / ${skilledRuns.architect.builds[run.tier - 1]}`; }
+    if (run.mode === 'campaign'){ status += ` · ${loc('skill_campaign_stage',[Math.min(10,run.stage + 1),run.stage >= 10 ? loc('skill_goal_bioseed') : (campaignRoute[run.stage] + 1)])}`; }
+    $('#skilledStatus').text(status);
+};
 export function setChallengeScreen(){
     let list = $(`#evolution .evolving`).nextAll();
     Object.values(list).forEach(function(elm){
@@ -4667,6 +4723,7 @@ export function setChallengeScreen(){
     if (global.hasOwnProperty('beta') && !global['sim']){
         addAction('evolution','simulation');
     }
+    skilledSelectionPanel();
     scenarioActionHeader();
     addAction('evolution','junker');
     if (global.stats.achieve['shaken'] || global['sim']){
@@ -5292,6 +5349,18 @@ function genus_condition(r,t){
     return ((global.tech[t] && global.tech[t] === r) || (global.evolution['gselect'])) && f < 100;
 }
 
+registerPathContent(actions, { costMultiplier, spaceCostMultiplier, payCosts, incrementStruct, powerModifier });
+
+[...expansionGenera,'omnivore'].forEach(genus => {
+    actions.evolution[`ex_${genus}`] = {
+        id: `evolution-ex_${genus}`, title(){ return loc(`genus_${genus}`); }, desc(){ return loc(`genus_${genus}_desc`); },
+        reqs: { evo: 5 }, grant: ['evo',7], cost: { RNA(){ return 250; }, DNA(){ return 250; } },
+        condition(){ return genus_condition(5) || genus_condition(6); },
+        effect(){ return loc(`genus_${genus}_desc`); },
+        action(){ if (payCosts(this)){ global.tech[`evo_${genus}`] = 2; global.evolution.final = 100; return true; } return false; },
+        queue_complete(){ return global.evolution.final === 100 ? 0 : 1; }, emblem(){ return format_emblem(`genus_${genus}`); }
+    };
+});
 const raceList = [
     'human','orc','elven',
     'troll','ogre','cyclops',
@@ -5315,6 +5384,7 @@ const raceList = [
     'ghast','shoggoth',
     'dwarf','raccoon','lichen','wyvern','beholder','djinn','narwhal','bombardier','nephilim',
     'golemite','strix','musteli','ovine','froglin','beetleborn','mycelid','thornkin','krakenite','emberling','frostkin','sprite',
+    ...Object.keys(expansionSpecies),
     'custom','hybrid'
 ];
 raceList.forEach(function(race){
@@ -5331,6 +5401,7 @@ raceList.forEach(function(race){
             reqs: { evo: 7 },
             grant: ['evo',8],
             condition(){
+                if (skilled()){ return race === 'human' && global.evolution.final === 100; }
                 let typeList = global.stats.achieve['godslayer'] && races[race].type === 'hybrid' ? races[race].hybrid : [races[race].type];
                 let typeCheck = false;
                 typeList.forEach(function(t){
@@ -5427,6 +5498,7 @@ Object.keys(challengeList).forEach(challenge => actions.evolution[challenge] = {
     effect(){ return challengeEffect(challenge); },
     action(args){
         if (payCosts($(this)[0])){
+            if (skilled()){ delete global.race.ex_skill; }
             if (global.race[challengeList[challenge]]){
                 delete global.race[challengeList[challenge]];
                 $(`#${$(this)[0].id}`).removeClass('hl');
@@ -5892,6 +5964,7 @@ function evolveCosts(molecule,base,mult,offset){
 }
 
 function setChallenge(challenge){
+    if (skilled()){ delete global.race.ex_skill; }
     if (global.race[challenge]){
         delete global.race[challenge];
         $(`#evolution-${challenge}`).removeClass('hl');
@@ -5938,6 +6011,7 @@ function setChallenge(challenge){
 }
 
 function setScenario(scenario){
+    if (skilled()){ delete global.race.ex_skill; }
     if (!global.race['sludge']){
         Object.keys(races).forEach(function(r){
             if (r !== 'junker' && r !== 'sludge' && r !== 'ultra_sludge'){
@@ -6794,7 +6868,7 @@ function runAction(c_action,action,type){
             default:
                 {
                     let keyMult = c_action['no_multi'] ? 1 : keyMultiplier();
-                    if (c_action['grant']){
+                    if (c_action['grant'] || (keyMap.xAll && (!c_action.cost || Object.keys(c_action.cost).length === 0))){
                         keyMult = 1;
                     }
                     let grant = false;
@@ -7792,8 +7866,11 @@ export function updateDesc(c_action,category,action){
 }
 
 export function payCosts(c_action, costs){
+    skilledEnforceIncome();
+    if (!skilledCanBuild(c_action)){ return false; }
     costs = costs || adjustCosts(c_action);
     if (checkCosts(costs)){
+        skilledPaid(c_action);
         Object.keys(costs).forEach(function (res){
             if (global.prestige.hasOwnProperty(res)){
                 let cost = costs[res]();
@@ -8603,6 +8680,8 @@ function evoExtraState(race){
 }
 
 function sentience(){
+    skilledBegin();
+    if (skilled() && skilled().started){ calc_mastery(true); calcPillar(true); }
     if (global.race['simulation']){
         simulation();
     }
@@ -9179,6 +9258,7 @@ function sentience(){
         aiStart();
     }
 
+    skilledSetup();
     if (global.settings.tabLoad){
         drawCity();
         clearElement($(`#r_civics`));

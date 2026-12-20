@@ -6,6 +6,7 @@ import { loc } from './locale.js';
 import { vBind, messageQueue } from './functions.js';
 import { exHooks } from './expansion2.js';
 import { exFreeSoldiers } from './exbattle.js';
+import { soldierDeath } from './civics.js';
 
 // x, y: place on the map (0-100); mins: trip length (real minutes); res: what they bring back;
 // shards / relic: rare finds (relic is a chance); risk: % of the soldiers that may not come back
@@ -77,14 +78,15 @@ export function expedRecall(i){
     let t = s && s.trips[i];
     if (!t){ return; }
     s.trips.splice(i, 1);
-    if (global.civic.garrison){ global.civic.garrison.workers += t.n; }
+    if (global.civic.garrison){ global.civic.garrison.workers = Math.min(global.civic.garrison.max, global.civic.garrison.workers + t.n); }
     log(loc('ex_exped_recalled',[loc(`ex_exped_${t.key}`)]));
 }
 function finish(t){
     let d = dest(t.key);
     let lost = d.risk ? Math.floor(t.n * Math.random() * d.risk / 100) : 0;
     let back = t.n - lost;
-    if (global.civic.garrison){ global.civic.garrison.workers += back; }
+    if (lost > 0){ soldierDeath(lost, true); }
+    if (global.civic.garrison){ global.civic.garrison.workers = Math.min(global.civic.garrison.max, global.civic.garrison.workers + back); }
     let share = lootShare(d, back);
     let got = [];
     d.res.forEach(function(r){

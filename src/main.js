@@ -1,3 +1,4 @@
+import { skilledActive, skilledCombatOnly, skilledStorage, skilledEnforceIncome } from './skilled.js';
 import { global, save, seededRandom, webWorker, intervals, keyMap, atrack, resizeGame, breakdown, sizeApproximation, keyMultiplier, power_generated, p_on, support_on, int_on, gal_on, spire_on, set_qlevel, quantum_level, callback_queue, active_rituals } from './vars.js';
 import { loc } from './locale.js';
 import { unlockAchieve, checkAchievements, drawAchieve, alevel, universeAffix, challengeIcon, unlockFeat, checkAdept } from './achieve.js';
@@ -78,7 +79,9 @@ var quickMap = {
     showResources: 4,
     showGenetics: 5,
     showAchieve: 6,
-    settings: 7
+    settings: 7,
+    showMap: 10,
+    showEvent: 11
 };
 
 $(document).keydown(function(e){
@@ -923,6 +926,7 @@ resourceAlt();
 var firstRun = true;
 var gene_sequence = global.arpa['sequence'] && global.arpa['sequence']['on'] ? global.arpa.sequence.on : 0;
 function fastLoop(){
+    skilledEnforceIncome();
     if (!global.race['no_craft']){
         $('.craft').each(function(e){
             if (typeof $(this).data('val') === 'number'){
@@ -1912,7 +1916,9 @@ function fastLoop(){
 
         [
             {r:'city',s:'coal_power'},{r:'city',s:'oil_power'},{r:'city',s:'fission_power'},{r:'spc_hell',s:'geothermal'},{r:'spc_dwarf',s:'e_reactor'},
-            {r:'int_alpha',s:'fusion'},{r:'tau_home',s:'fusion_generator'},{r:'tau_gas2',s:'alien_space_station'}
+            {r:'int_alpha',s:'fusion'},{r:'tau_home',s:'fusion_generator'},{r:'tau_gas2',s:'alien_space_station'},
+            {r:'city',s:'ex_wind_farm'},{r:'spc_home',s:'ex_orbital_solar'},
+            {r:'int_alpha',s:'ex_stellar_collector'},{r:'prtl_fortress',s:'ex_hell_turbine'}
         ].forEach(function(generator){
             let space = convertSpaceSector(generator.r);
             let region = generator.r === 'city' ? generator.r : space;
@@ -8092,7 +8098,7 @@ function fastLoop(){
         }
     }
 
-    if (global.civic['garrison'] && global.civic.garrison.workers < global.civic.garrison.max){
+    if (!skilledCombatOnly() && global.civic['garrison'] && global.civic.garrison.workers < global.civic.garrison.max){
         let rate = 2.5;
         if (global.race['high_pop']){
             rate *= traits.high_pop.vars()[2];
@@ -8214,6 +8220,59 @@ function fastLoop(){
     firstRun = false;
 }
 
+
+function completeSpireFloor(rewards){
+    global.portal.spire.progress = 0;
+    let rank = Math.max(1, Math.min(Number(alevel()), 5));
+    let stones = rewards ? rank : 0;
+    if (global.genes['blood'] && global.genes['blood'] >= 2){
+        stones *= 2;
+    }
+    if (rewards){ global.prestige.Blood_Stone.count += stones; }
+    if (rewards){ global.stats.blood += stones; }
+    arpa('Blood');
+    if (!global.tech.hasOwnProperty('b_stone')){
+        global.tech['b_stone'] = 1;
+        drawTech();
+    }
+
+    messageQueue(
+        `${loc('portal_spire_conquest',[loc(`portal_mech_boss_${global.portal.spire.boss}`),global.portal.spire.count])} ${loc(stones === 1 ? 'portal_spire_conquest_stone' : 'portal_spire_conquest_stones',[stones])}`
+    ,'info',false,['progress','hell']);
+
+    global.portal.spire.count++;
+    if (rewards){ global.portal.spire.cleared = Math.max(global.portal.spire.cleared || 0, global.portal.spire.count - 1); }
+    if (global.portal.spire.count > 10 && global.tech['hell_spire'] && global.tech.hell_spire < 10){
+        global.tech['hell_spire'] = 10;
+        drawTech();
+    }
+
+    let affix = universeAffix();
+    if (!global.stats.spire.hasOwnProperty(affix)){
+        global.stats.spire[affix] = { s0: 0, s1: 0, s2: 0, s3: 0, s4: 0 };
+    }
+    if (global.portal.spire.count > global.stats.spire[affix][`s${rank-1}`]){
+        global.stats.spire[affix][`s${rank-1}`] = global.portal.spire.count;
+    }
+    if (!global.stats.spire[affix].hasOwnProperty(global.portal.spire.boss) || rank > global.stats.spire[affix][global.portal.spire.boss]){
+        global.stats.spire[affix][global.portal.spire.boss] = rank;
+    }
+
+    if ((global.portal.spire.boss === 'djinni' && global.race.species === 'djinn') || global.portal.spire.boss === global.race.species){
+        unlockAchieve('doppelganger');
+    }
+
+    genSpireFloor();
+    renderFortress();
+}
+exHooks.setSpireFloor = function(floor){
+    floor = Math.floor(Number(floor));
+    if (!global.portal.spire || !Number.isFinite(floor) || floor < 1 || floor > 10000){ return false; }
+    if (global.portal.spire.cleared === undefined){ global.portal.spire.cleared = Math.max(0, global.portal.spire.count - 1); }
+    global.portal.spire.count = floor - 1;
+    completeSpireFloor(false);
+    return true;
+};
 function midLoop(){
     const astroSign = astrologySign();
     if (global.race.species === 'protoplasm'){
@@ -8880,6 +8939,13 @@ function midLoop(){
             let zen = global.resource.Zen.amount / (global.resource.Zen.amount + 5000);
             breakdown.c.Zen[loc('trait_calm_desc')] = `+${(zen * 100).toFixed(2)}%`;
         }
+        if (global.city['ex_hotel']){
+            let pop = global.city.ex_hotel.count * 20;
+            caps[global.race.species] += pop;
+            breakdown.c[global.race.species][loc('ex_city_hotel')] = pop + 'v';
+        }
+        caps[global.race.species] += (global.tech.ex_hotel || 0) * 100 + (global.tech.ex_skyscraper || 0) * 50;
+        caps.Knowledge += (global.tech.ex_observatory || 0) * 10000 + (global.city.ex_field_archive ? global.city.ex_field_archive.count * 5000 : 0);
         if (global.city['basic_housing']){
             let pop = global.city.basic_housing.count * actions.city.basic_housing.citizens();
             caps[global.race.species] += pop;
@@ -9954,6 +10020,7 @@ function midLoop(){
         }
         if (global.city['trade']){
             let routes = global.race['nomadic'] || global.race['xenophobic'] ? global.tech.trade : global.tech.trade + 1;
+            routes += (global.tech.ex_shipyard || 0) * 2;
             if (global.tech['trade'] && global.tech['trade'] >= 3){
                 routes--;
             }
@@ -10474,6 +10541,7 @@ function midLoop(){
             limitCraftsmen(res);
         });
 
+        if (skilledCombatOnly()){ lCaps.garrison = (global.city.garrison ? global.city.garrison.count : 0) * 5; }
         Object.keys(lCaps).forEach(function (job){
             global.civic[job].max = lCaps[job];
             if (global.civic[job].workers > global.civic[job].max && global.civic[job].max !== -1){
@@ -11022,6 +11090,7 @@ function midLoop(){
                 }
             }
 
+            progress *= exSpeed();
             if (global.portal.hasOwnProperty('waygate') && global.tech.hasOwnProperty('waygate') && global.portal.waygate.on === 1 && global.tech.waygate >= 2 && global.portal.waygate.progress < 100){
                 global.portal.waygate.progress += progress;
                 global.portal.waygate.time = progress === 0 ? timeFormat(-1) : timeFormat((100 - global.portal.waygate.progress) / progress);
@@ -11043,47 +11112,7 @@ function midLoop(){
                 drawTech();
             }
             if (global.portal.spire.progress >= 100){
-                global.portal.spire.progress = 0;
-                let rank = Math.min(Number(alevel()), 5);
-                let stones = rank;
-                if (global.genes['blood'] && global.genes['blood'] >= 2){
-                    stones *= 2;
-                }
-                global.prestige.Blood_Stone.count += stones;
-                global.stats.blood += stones;
-                arpa('Blood');
-                if (!global.tech.hasOwnProperty('b_stone')){
-                    global.tech['b_stone'] = 1;
-                    drawTech();
-                }
-
-                messageQueue(
-                    `${loc('portal_spire_conquest',[loc(`portal_mech_boss_${global.portal.spire.boss}`),global.portal.spire.count])} ${loc(stones === 1 ? 'portal_spire_conquest_stone' : 'portal_spire_conquest_stones',[stones])}`
-                ,'info',false,['progress','hell']);
-
-                global.portal.spire.count++;
-                if (global.portal.spire.count > 10 && global.tech['hell_spire'] && global.tech.hell_spire < 10){
-                    global.tech['hell_spire'] = 10;
-                    drawTech();
-                }
-
-                let affix = universeAffix();
-                if (!global.stats.spire.hasOwnProperty(affix)){
-                    global.stats.spire[affix] = { s0: 0, s1: 0, s2: 0, s3: 0, s4: 0 };
-                }
-                if (global.portal.spire.count > global.stats.spire[affix][`s${rank-1}`]){
-                    global.stats.spire[affix][`s${rank-1}`] = global.portal.spire.count;
-                }
-                if (!global.stats.spire[affix].hasOwnProperty(global.portal.spire.boss) || rank > global.stats.spire[affix][global.portal.spire.boss]){
-                    global.stats.spire[affix][global.portal.spire.boss] = rank;
-                }
-
-                if ((global.portal.spire.boss === 'djinni' && global.race.species === 'djinn') || global.portal.spire.boss === global.race.species){
-                    unlockAchieve('doppelganger');
-                }
-
-                genSpireFloor();
-                renderFortress();
+                completeSpireFloor(true);
             }
         }
         

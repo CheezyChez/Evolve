@@ -403,6 +403,14 @@ export function mapRegions(groupKey){
             list: list.map(b => Object.assign(b, { blocks: blocks(b.count, color) }))
         });
     });
+    if (groupKey === 'portal' && global.portal.ex_eclipse){
+        let temple = global.portal.ex_eclipse;
+        let color = hashColor('ex_eclipse');
+        let list = Object.keys(temple.bld || {}).filter(k => temple.bld[k] > 0).map(k => ({
+            key: k, name: loc(`ex3_${k}`), count: temple.bld[k], on: temple.bld[k], blocks: blocks(temple.bld[k],color)
+        }));
+        if (list.length){ out.push({key:'ex_eclipse',name:loc('ex3_eclipse_name'),zone:'',icon:planetGlyph('ex_eclipse',color),total:list.reduce((n,b)=>n+b.count,0),list}); }
+    }
     return out;
 }
 

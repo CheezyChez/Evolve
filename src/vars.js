@@ -1317,7 +1317,7 @@ if (convertVersion(global['version']) < 104009){
 
 
 
-global['version'] = '3.0.20';
+global['version'] = '3.0.22';
 delete global['revision'];
 delete global['beta'];
 
@@ -1860,6 +1860,10 @@ if (!global.settings['at']){
 // Expansion: Time Speed setting (1 = off) and the highest speed bought with Plasmids (2x is free).
 // Expansion 3.0 settings (must exist before the Vue bindings are made, or they won't update)
 if (typeof global.settings['showEclipse'] === 'undefined'){ global.settings['showEclipse'] = false; }
+if (!global.settings.keyMap.xAll){ global.settings.keyMap.xAll = 'a'; }
+if (!global.settings.keyMap.showMap){ global.settings.keyMap.showMap = '8'; }
+if (!global.settings.keyMap.showEvent){ global.settings.keyMap.showEvent = '9'; }
+if (typeof global.settings.exAnimations === 'undefined'){ global.settings.exAnimations = true; }
 if (typeof global.settings['exLite'] === 'undefined'){ global.settings['exLite'] = 'auto'; }
 if (!global.settings['tspeed']){
     global.settings['tspeed'] = 1;
@@ -2079,12 +2083,14 @@ export var keyMap = {
     x10: false,
     x25: false,
     x100: false,
+    xAll: false,
     q: false
 };
 
 export function keyMultiplier(){
     let number = 1;
     if (global.settings['mKeys']){
+        if (keyMap.xAll){ return Number.MAX_SAFE_INTEGER; }
         if (keyMap.x10){
             number *= 10;
         }

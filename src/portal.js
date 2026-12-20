@@ -3774,7 +3774,7 @@ const fortressModules = {
 };
 
 function spireCreep(base){
-    let creep = global.portal.hasOwnProperty('spire') && global.blood['spire'] ? base - ((global.portal.spire.count - 1) / 2500) : base;
+    let creep = global.portal.hasOwnProperty('spire') && global.blood['spire'] ? base - ((global.portal.spire.cleared === undefined ? global.portal.spire.count - 1 : global.portal.spire.cleared) / 2500) : base;
     return creep >= 1.01 ? creep : 1.01;
 }
 
@@ -7859,6 +7859,7 @@ export function drawHellObservations(startup){
     let info = $('#mTabObserve');
     clearElement(info);
     
+    if (![0, 1].includes(global.settings.hellTabs)){ global.settings.hellTabs = 0; }
     let observe = $(`<div id="hellObservations"></div>`);
     info.append(observe);
     

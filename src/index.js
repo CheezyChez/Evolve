@@ -1,7 +1,7 @@
 import { global, tmp_vars, save, message_logs, message_filters, webWorker } from './vars.js';
 import { loc, locales } from './locale.js';
 import { setupStats, alevel } from './achieve.js';
-import { vBind, initMessageQueue, clearElement, flib, tagEvent, gameLoop, popover, clearPopper, powerGrid, easterEgg, trickOrTreat, drawIcon } from './functions.js';
+import { vBind, initMessageQueue, messageQueue, clearElement, flib, tagEvent, gameLoop, popover, clearPopper, powerGrid, easterEgg, trickOrTreat, drawIcon } from './functions.js';
 import { tradeRatio, atomic_mass, supplyValue, marketItem, containerItem, loadEjector, loadSupply, loadAlchemy, initResourceTabs, drawResourceTab, tradeSummery } from './resources.js';
 import { defineJobs, } from './jobs.js';
 import { clearSpyopDrag } from './governor.js';
@@ -166,11 +166,40 @@ export function mainVue(){
                 tspeedSet(n);
             },
             tsLabel(){
-                let n = this.s.tspeed > 1 && this.st.tspeed_max ? tspeedSel() : 1;
+                let n = tspeedSel();
                 return n > 1 ? `${n}x` : loc('tspeed_off');
             },
             tsDesc(){
                 return loc('tspeed_desc');
+            },
+            spireFloor(){
+                if (!global.portal.spire){ return; }
+                let floor = window.prompt('Choose a Spire floor (1–10000). This awards no Blood Stones.', global.portal.spire.count);
+                if (floor !== null && exHooks.setSpireFloor){ exHooks.setSpireFloor(floor); }
+            },
+            slotName(i){
+                try { return localStorage.getItem(`evolve-slot-name-${i}`) || `Save ${i}`; } catch(e){ return `Save ${i}`; }
+            },
+            slotRename(i, value){
+                let name = typeof value === 'string' ? value.trim().slice(0, 40) : '';
+                try { if (name){ localStorage.setItem(`evolve-slot-name-${i}`, name); } }
+                catch(e){ messageQueue(e.message, 'danger', false); }
+                this.$forceUpdate();
+            },
+            slotSave(i){
+                try { localStorage.setItem(`evolve-slot-${i}`, window.exportGame()); messageQueue(`Saved ${this.slotName(i)}`, 'success', false); }
+                catch(e){ messageQueue(e.message, 'danger', false); }
+            },
+            slotLoad(i){
+                try {
+                    let code = localStorage.getItem(`evolve-slot-${i}`);
+                    if (!code){ messageQueue('This save slot is empty.', 'warning', false); return; }
+                    if (window.confirm(`Load ${this.slotName(i)}? The current game will be backed up.`)){
+                        localStorage.setItem('evolve-slot-backup', window.exportGame());
+                        importGame(code);
+                    }
+                }
+                catch(e){ messageQueue(e.message, 'danger', false); }
             },
             liteDesc(){
                 return loc('ex3_lite_desc');
@@ -1510,6 +1539,14 @@ export function index(){
             <span v-else class="has-text-success" style="margin-left: 0.5rem;">{{ 'tspeed_all' | label }}</span>
         </div>
 
+        <div style="margin:.5rem 0">
+            <div v-for="i in 3" :key="i" style="margin:.25rem 0">
+                <input class="input is-small" style="display:inline-block;max-width:12rem" :aria-label="'Save slot ' + i + ' name'" :value="slotName(i)" @change="slotRename(i,$event.target.value)">
+                <button class="button is-small" @click="slotSave(i)">Save</button>
+                <button class="button is-small" @click="slotLoad(i)">Load</button>
+            </div>
+        </div>
+        <button class="button is-small" @click="spireFloor()">Change Spire floor</button>
         <div class="exlite" style="margin: 0.5rem 0;">
             <span :title="liteDesc()">{{ 'ex3_lite' | label }} </span>
             <b-dropdown hoverable>
@@ -1523,6 +1560,7 @@ export function index(){
             </b-dropdown>
         </div>
 
+        <b-switch class="setting" v-model="s.exAnimations">Battle animations</b-switch>
         <b-switch class="setting" v-model="s.pause" @input="unpause"><span class="settings12" aria-label="${loc('settings12')}">{{ 'pause' | label }}</span></b-switch>
         <b-switch class="setting" v-model="s.mKeys"><span class="settings1" aria-label="${loc('settings1')}">{{ 'm_keys' | label }}</span></b-switch>
         <b-switch class="setting" v-model="s.cLabels"><span class="settings5" aria-label="${loc('settings5')}">{{ 'c_cat' | label }}</span></b-switch>
@@ -1540,6 +1578,7 @@ export function index(){
             <div class="keyMap"><span>${loc('multiplier',[10])}</span> <b-input v-model="s.keyMap.x10" id="x10Key"></b-input></div>
             <div class="keyMap"><span>${loc('multiplier',[25])}</span> <b-input class="keyMap" v-model="s.keyMap.x25" id="x25Key"></b-input></div>
             <div class="keyMap"><span>${loc('multiplier',[100])}</span> <b-input class="keyMap" v-model="s.keyMap.x100" id="x100Key"></b-input></div>
+<div class="keyMap"><span>All multiplier (hold)</span> <b-input class="keyMap" v-model="s.keyMap.xAll" id="xAllKey"></b-input></div>
             <div class="keyMap"><span>${loc('q_key')}</span> <b-input class="keyMap" v-model="s.keyMap.q" id="queueKey"></b-input></div>
         </div>
         <div class="importExport">

@@ -1,4 +1,5 @@
-import { global, seededRandom, save, webWorker, power_generated, keyMultiplier, sizeApproximation, active_rituals } from './vars.js';
+import { registerExpansionSpecies } from './species.js';
+import { global, seededRandom, save, webWorker, power_generated, keyMultiplier, sizeApproximation, active_rituals, exIsSuper } from './vars.js';
 import { loc } from './locale.js';
 import { defineIndustry } from './industry.js';
 import { setJobName, jobScale, loadFoundry } from './jobs.js';
@@ -106,6 +107,7 @@ export const genus_def = {
         oppose: ['carnivore']
     },
     omnivore: {
+        oppose: [],
         traits: {
             forager: 1,
             beast: 1,
@@ -6685,7 +6687,11 @@ export const races = {
     hybrid: customRace(true)
 };
 
+registerExpansionSpecies(races, traits, genus_def);
+
 export const genusVars = {
+    crystalline: {},
+    aetheric: {},
     organism: {},
     humanoid: {},
     carnivore: {},
@@ -8047,8 +8053,11 @@ export function setTraitRank(trait,opts){
                 global.race[trait] = opts['down'] ? 2 : 4;
                 return true;
             case 4:
-                global.race[trait] = opts['down'] ? 3 : 4;
-                return opts['down'] ? true : false;
+                global.race[trait] = opts['down'] ? 3 : (exIsSuper() ? 5 : 4);
+                return opts['down'] || exIsSuper();
+            case 5:
+                if (opts['down']){ global.race[trait] = 4; return true; }
+                return false;
         }
     }
     else if (opts['set']){

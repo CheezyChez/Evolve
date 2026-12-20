@@ -141,6 +141,10 @@ a { color: var(--accent); }
     </section>
 
     <section>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem">
+          <label>Original decoded save<textarea id="originalJson" rows="20" readonly></textarea></label>
+          <label>Section to edit<select id="sectionSelect"></select><textarea id="sectionJson" rows="20" spellcheck="false"></textarea><button id="applySection">Apply section</button></label>
+        </div>
       <details>
         <summary>Advanced: edit the full save as JSON</summary>
         <p class="note warn">Anything can be changed here. A typo can break the save, so keep your original code.</p>
@@ -175,6 +179,7 @@ a { color: var(--accent); }
     ['Supercoiled','Supercoiled Plasmids']
   ];
   let save = null;
+  let originalSave = null;
   let suToken = '';      // superuser token from the code (or this browser)
   const SALT = 'evolve-fanfork-v3';
   function exHash(str){
@@ -203,7 +208,7 @@ a { color: var(--accent); }
     state.race.ex_tg = exHash(JSON.stringify(state) + SALT);
   }
   function locked(){ return !!(save && save.race && save.race.divine_trial && !isSuper()); }
-  const GENUS = ['humanoid','carnivore','herbivore','omnivore','small','giant','reptilian','avian','insectoid','plant','fungi','aquatic','fey','heat','polar','sand','demonic','angelic','synthetic','eldritch'];
+  const GENUS = ['humanoid','carnivore','herbivore','omnivore','small','giant','reptilian','avian','insectoid','plant','fungi','aquatic','fey','heat','polar','sand','demonic','angelic','synthetic','eldritch','crystalline','aetheric'];
   const RANKS = [0.1, 0.25, 0.5, 1, 2, 3, 4];
 
   function status(el, msg, ok){ el.textContent = msg; el.className = 'status ' + (ok ? 'ok' : 'bad'); }
@@ -224,6 +229,8 @@ a { color: var(--accent); }
   function load(obj, where){
     if (!obj || typeof obj !== 'object' || !obj.race) throw new Error('That decoded, but it does not look like an Evolve save.');
     save = obj;
+    originalSave = JSON.parse(JSON.stringify(obj));
+    renderSections();
     render();
     $('editor').classList.remove('hidden');
     $('outCode').value = ''; $('btnCopy').disabled = true; $('btnWriteLocal').disabled = true; $('stOut').textContent = '';
@@ -443,13 +450,54 @@ a { color: var(--accent); }
   // ---- Save cleaner: strip everything the fork added, so the save loads in the original game
   function cleanSave(src){
     const V = window.EVOLVE_VANILLA;
-    const mod = new Set(V.modOnly);
+    const mod = new Set([...V.modOnly, 'containment_spire', 'singularity_lens', 'seal_fracture', 'measure_singularity', 'exAnimations', 'exVoidRevision', 'exSkillMode', 'exSkillTier', 'xAll', 'evo_crystalline', 'evo_aetheric', 'urskin', 'bristari', 'badgerfolk', 'procyoni', 'hedgeling', "aurelian", "nomari", "lynxari", "bovari", "murin", "titanborn", "crocari", "basilid", "corvian", "mangrovi", "morellan", "silkweaver", "cetari", "nautilan", "mosskin", "willowisp", "cinderdrake", "glassling", "ursari", "snowhare", "fenneki", "duneworm", "scarabid", "ashfiend", "gloamkin", "sulfurite", "ophanim", "luminari", "virtueborn", "clockwork", "myrion", "circuitling", "dreamer", "riftborn", "starspawn", "prismari", "quartzkin", "obsidian", "opaline", "berylite", "zephyri", "nimbus", "aurorin", "tempestri", "halcyon"]);
     const out = JSON.parse(JSON.stringify(src));
     const notes = [];
+    const sealed = out.stats && out.stats.ex_skill_sealed;
+    if (sealed){
+      Object.keys(sealed.prestige || {}).forEach(key => { sealed.prestige[key].count += out.prestige[key] ? out.prestige[key].count : 0; });
+      ['prestige','genes','blood','pillars'].forEach(key => { out[key] = sealed[key]; });
+      const mergeAwards = (target, earned) => {
+        Object.keys(earned || {}).forEach(key => {
+          if (typeof earned[key] === 'number'){ target[key] = Math.max(target[key] || 0,earned[key]); }
+          else {
+            if (!target[key]) target[key] = {};
+            Object.keys(earned[key]).forEach(affix => { target[key][affix] = Math.max(target[key][affix] || 0,earned[key][affix]); });
+          }
+        });
+        return target;
+      };
+      ['achieve','feat'].forEach(key => { out.stats[key] = mergeAwards(sealed[key],out.stats[key]); });
+      out.stats.achieve = mergeAwards(out.stats.achieve,out.stats.ex_skill_earned);
+      out.stats.feat = mergeAwards(out.stats.feat,out.stats.ex_skill_feats);
+      if (out.settings && sealed.minorOrder){ out.settings.mtorder = sealed.minorOrder; }
+    }
     let removed = 0;
     const isMod = k => mod.has(k) || /^ex_|^ex3|^inf_/.test(k);
+    // new species can't run in the original game
+    if (out.race && out.race.species && !['protoplasm','custom','hybrid'].includes(out.race.species) && !V.races.includes(out.race.species)){
+      const oldSpecies = out.race.species;
+      out.race.species = 'human'; out.race.maintype = 'humanoid';
+      if (out.resource && out.resource[oldSpecies]){ out.resource.human = out.resource[oldSpecies]; out.resource.human.name = 'Human'; delete out.resource[oldSpecies]; }
+      notes.push('Your fork-only species was converted to Human for the original game.');
+    }
+    // Original game screens dereference these species and genus names directly.
+    const nativeRace = value => typeof value === 'string' && V.races.includes(value.toLowerCase());
+    if (out.race){
+      ['gods','old_gods','srace','origin','hrt'].forEach(key => {
+        const value = out.race[key];
+        if (typeof value === 'string' && value !== 'none' && !nativeRace(value)){
+          out.race[key] = ['gods','old_gods'].includes(key) ? 'none' : 'human';
+        }
+      });
+      ['maintype','ss_genus'].forEach(key => {
+        if (out.race[key] && out.race[key] !== 'none' && !(V.genera || []).includes(out.race[key])){ out.race[key] = 'humanoid'; }
+      });
+      if (Array.isArray(out.race.absorbed)){ out.race.absorbed = [...new Set(out.race.absorbed.map(key => nativeRace(key) ? key : 'human'))]; }
+      if (Array.isArray(out.race.hybrid)){ out.race.hybrid = [...new Set(out.race.hybrid.map(key => (V.genera || []).includes(key) ? key : 'humanoid'))]; }
+    }
     function walk(obj, depth){
-      if (!obj || typeof obj !== 'object' || Array.isArray(obj) || depth > 4) return;
+      if (!obj || typeof obj !== 'object') return;
       Object.keys(obj).forEach(k => {
         if (isMod(k)){ delete obj[k]; removed++; return; }
         walk(obj[k], depth + 1);
@@ -460,6 +508,7 @@ a { color: var(--accent); }
       walk(out[k], 0);
     });
     Object.keys(out).forEach(k => { if (isMod(k)){ delete out[k]; removed++; } });
+    if (out.portal && out.portal.spire){ delete out.portal.spire.cleared; }
     // achievements and feats the original game doesn't have
     const ach = new Set(V.achieve), feats = new Set(V.feats);
     if (out.stats && out.stats.achieve){ Object.keys(out.stats.achieve).forEach(a => { if (!ach.has(a)){ delete out.stats.achieve[a]; removed++; } }); }
@@ -470,15 +519,20 @@ a { color: var(--accent); }
       notes.push('Your government was one of the new ones, so it was changed to Anarchy. Pick a government again in the game.');
     }
     if (out.race && out.race.pet && 'custom' in out.race.pet){ delete out.race.pet.custom; }
-    // new species can't run in the original game
-    if (out.race && out.race.species && !['protoplasm','custom','hybrid'].includes(out.race.species) && !V.races.includes(out.race.species)){
-      notes.push('Warning: your species (' + out.race.species + ') only exists in this fork. The original game can\'t run it, so finish or reset this run before moving the save.');
-    }
+    (V.traits || []).forEach(key => { if (out.race && out.race[key] > 4){ out.race[key] = 4; } });
+    ['race0','race1'].forEach(slot => {
+      const race = out.custom && out.custom[slot];
+      if (!race) return;
+      if (race.traits){ race.traits = race.traits.filter(key => !isMod(key)); }
+      if (race.ranks){ Object.keys(race.ranks).forEach(key => { if (isMod(key)){ delete race.ranks[key]; } else { race.ranks[key] = Math.min(4,race.ranks[key]); } }); }
+      if (!(V.genera || []).includes(race.genus) && race.genus !== 'hybrid'){ race.genus = 'humanoid'; }
+      if (isMod(race.fanaticism || '')){ race.fanaticism = 'creative'; }
+    });
     // queued items that the original game doesn't know
     ['queue','r_queue'].forEach(q => {
       if (out[q] && Array.isArray(out[q].queue)){
         const before = out[q].queue.length;
-        out[q].queue = out[q].queue.filter(it => !(it && typeof it.id === 'string' && it.id.split(/[-.]/).some(isMod)));
+        out[q].queue = out[q].queue.filter(it => !(it && typeof it.id === 'string' && it.id.split(/[-.]/).some(part => isMod(part) || (part.startsWith('arpa') && isMod(part.slice(4))))));
         removed += before - out[q].queue.length;
       }
     });
@@ -510,10 +564,30 @@ a { color: var(--accent); }
     if (!box.children.length) box.innerHTML = '<p class="note">No resources yet (this save is still in the evolution stage, or nothing matches the filter).</p>';
   }
 
+  function renderSections(){
+    $('originalJson').value = JSON.stringify(originalSave, null, 2);
+    const select = $('sectionSelect');
+    select.replaceChildren();
+    Object.keys(save).forEach(key => { const opt = document.createElement('option'); opt.value = key; opt.textContent = key; select.appendChild(opt); });
+    select.onchange = () => { $('sectionJson').value = JSON.stringify(save[select.value], null, 2); };
+    select.onchange();
+  }
+  $('applySection').onclick = () => {
+    if (locked()) return;
+    try { save[$('sectionSelect').value] = JSON.parse($('sectionJson').value); render(); syncJson(); status($('stJson'), 'Section applied.', true); }
+    catch(e){ status($('stJson'), e.message, false); }
+  };
   function syncJson(){ $('json').value = JSON.stringify(save, null, 1); $('stJson').textContent = ''; }
 
+  function restoreMissing(obj, original){
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj) || !original || typeof original !== 'object'){ return; }
+    Object.keys(original).forEach(key => {
+      if (!Object.prototype.hasOwnProperty.call(obj, key)){ obj[key] = JSON.parse(JSON.stringify(original[key])); }
+      else { restoreMissing(obj[key], original[key]); }
+    });
+  }
   function readJson(){
-    try { const obj = JSON.parse($('json').value); save = obj; return true; }
+    try { const obj = JSON.parse($('json').value); if (!obj || typeof obj !== 'object' || Array.isArray(obj)){ throw new Error('The save must be an object.'); } restoreMissing(obj, originalSave); save = obj; return true; }
     catch(e){ status($('stJson'), 'JSON error: ' + e.message, false); return false; }
   }
 
@@ -568,6 +642,7 @@ a { color: var(--accent); }
   };
   $('btnWriteLocal').onclick = () => {
     if (locked()) return;
+    if (!readJson()){ status($('stOut'), 'Fix the JSON error first.', false); return; }
     if (!confirm("Replace this browser's game save with the edited one? Close all game tabs first.")) return;
     if (save.race && save.race.divine_trial && isSuper()) seal(save);
     try {

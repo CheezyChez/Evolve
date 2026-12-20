@@ -1,3 +1,4 @@
+import { skilledCanBuild, skilledPaid, skilledEnforceIncome } from './skilled.js';
 import { global, keyMultiplier, sizeApproximation, srSpeak, p_on, support_on } from './vars.js';
 import { clearElement, popover, clearPopper, flib, fibonacci, eventActive, timeFormat, vBind, messageQueue, adjustCosts, calcQueueMax, calcRQueueMax, buildQueue, calcPrestige, calc_mastery, darkEffect, easterEgg, trickOrTreat, getTraitDesc, removeFromQueue, arpaTimeCheck, deepClone } from './functions.js';
 import { actions, updateQueueNames, drawTech, drawCity, addAction, removeAction, wardenLabel, checkCosts, structName } from './actions.js';
@@ -182,6 +183,7 @@ export const arpaProjects = {
     },
     // Grand Hotel: tourists bring money and good moods
     ex_hotel: {
+        condition(){ return false; },
         title(){ return loc('arpa_projects_ex_hotel_title'); },
         desc(){ return loc('arpa_projects_ex_hotel_desc'); },
         reqs: { theatre: 2 },
@@ -1806,6 +1808,7 @@ function checkRequirements(tech){
 }
 
 function payArpaCosts(costs){
+    skilledEnforceIncome();
     costs = arpaAdjustCosts(costs);
     if (checkArpaCosts(costs)){
         Object.keys(costs).forEach(function (res){
@@ -1908,6 +1911,7 @@ function genetics(){
         return false;
     }
 
+    if (exHooks.genetics){ exHooks.genetics(parent); }
     if (global.tech['genetics'] > 1){
         let genome = $(`<div id="arpaSequence" class="genome"></div>`);
         parent.append(genome);
@@ -2683,12 +2687,16 @@ function addProject(parent,project){
 }
 
 export function buildArpa(pro,num,update,queue){
+    const segment = { struct: true };
     let completed = false;
+    if (arpaProjects[pro].rank && global.arpa[pro].rank >= arpaProjects[pro].rank){ return false; }
     if (num === 100){
         num = 100 - global.arpa[pro].complete;
     }
     for (let i=0; i<num; i++){
+        if (!skilledCanBuild(segment)){ break; }
         if (payArpaCosts(arpaProjects[pro].cost)){
+            skilledPaid(segment);
             global.arpa[pro].complete++;
             if (global.arpa[pro].complete >= 100){
                 global.arpa[pro].rank++;
@@ -2722,6 +2730,10 @@ export function buildArpa(pro,num,update,queue){
                     global.race.inflation += 10;
                 }
                 drawTech();
+                if (arpaProjects[pro].rank && global.arpa[pro].rank >= arpaProjects[pro].rank){
+                    $(`#arpa${pro}`).remove();
+                    break;
+                }
             }
         }
     }
@@ -2769,12 +2781,14 @@ export function exArpaAfford(){
             let btn = el.querySelector(`button.x${id}`);
             if (!btn){ return; }
             let inc = id === 100 ? left : Math.min(id, left);
-            let ok = inc > 0 && Object.keys(costs).every(function(res){
+            let ok = skilledCanBuild({ struct: true }) && inc > 0 && Object.keys(costs).every(function(res){
                 let need = +(costs[res]() * (inc / 100)).toFixed(0);
                 return need <= 0 || (global.resource[res] && global.resource[res].amount >= need);
             });
             btn.classList.toggle('ex-arpa-can', ok);
             btn.classList.toggle('ex-arpa-cant', !ok);
+            let blocked = Object.keys(costs).some(res => global.resource[res] && costs[res]() / 100 > global.resource[res].max);
+            btn.classList.toggle('has-text-danger', blocked);
         });
     });
 }

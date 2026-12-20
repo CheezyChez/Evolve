@@ -1,0 +1,31 @@
+# Evolve 3.0.22 verification
+
+Run `npm test` and `npm run build` from this directory.
+
+## Automated checks
+
+Five regression suites exercise production modules or production functions with isolated state, UI and network boundaries.
+
+- Permanent shop costs, challenge exclusions, Spire selection without Blood Stones, unlimited tier progression and champion housing.
+- Skilled Run prestige isolation and restoration, construction limits, captured combat supplies through ten stages, new species counts, native and expansion tier-five trait values, and gene-point exclusion.
+- Actual Pyramid room completion and return to the maze, stale room callbacks, third-depth Pharaoh requirements, conservation of reinforced soldiers and HP, expedition returns and casualty accounting.
+- Legacy Void migration with an active deployed army, removal of the old arena and run-specific research, preserved shards, returned Blessed Essence and idempotent reload.
+- Registered power-generator actions, output and counts, Eclipse floor/building research gates, and alternative-path research prerequisites.
+- Actual ARPA purchase functions at a construction limit, combat-income enforcement, capped-project completion and repeat attempts.
+- Mocked boss network requests with delayed old-season success/failure, single outstanding request, participant versus observer rewards, duplicate reward checks, and deployed attrition.
+- Save-slot naming, save/load round trip, preservation of the current game as a backup, cancellation, empty slots, name limits and storage failures.
+- Save cleaning with unsupported active species, ancestors, genera, traits and queued ARPA projects, including restoration of sealed Skilled Run prestige and maximum achievement ranks.
+
+## Browser observations
+
+The new session used an isolated localhost origin, leaving existing user saves untouched. It verified startup at version 3.0.22, ordinary Sentience, an old-ending Void fixture with a deployed Abyss army, the migration story message and restored Blessed Essence, 10x speed in Lite mode, hidden SVG artwork, Temple building counts on the Hell map, and saving/loading a named slot after the browser-discovered missing-import fix. The repaired slot operation produced its success message and retained its name after load, with no new browser errors. Earlier error entries remained in the browser's historical log.
+
+The preceding session also imported a cleaned save into the original v1.4.10 game and exercised a Human campaign victory through the normal controls.
+
+## Arena stress measurement
+
+`node tests/arena-benchmark.cjs` reproduces the stress scenario: add 500 identical reinforcements individually, add 30 opponents, then simulate twenty accelerated ticks. Before the fix it retained 500 allied figures and took approximately 3,984 ms. Immediately after the fix it retained 48 figures representing the same 500 soldiers and took approximately 232 ms on the same Mac. These are individual local measurements, not a Chromebook FPS or general game-speed guarantee.
+
+## Remaining validation limits
+
+Physical Chromebook performance, a complete late-game playthrough, challenge balance across every difficulty, live multiplayer behavior and reliable global first-two admin allocation have not been established. Shared-counter tests use mocked responses and do not consume admin claims or send damage to the live boss. Existing token/seal protections are unchanged by this follow-up. Source and generated builds are included for review. No deployment was performed.

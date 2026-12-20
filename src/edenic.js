@@ -31,6 +31,9 @@ function exB(key, reqs, costs, mult){
         action(args){
             if (payCosts($(this)[0])){
                 incrementStruct($(this)[0]);
+                if ((key === 'void_anchor' && global.eden[key].count === 10) || (['entropy_siphon','bone_cathedral'].includes(key) && global.eden[key].count === 5) || (key === 'containment_spire' && global.eden[key].count === 30) || (key === 'singularity_lens' && global.eden[key].count === 20)){
+                    setTimeout(renderEdenic, 0);
+                }
                 return true;
             }
             return false;
@@ -62,6 +65,7 @@ function exMission(key, reqs, grant, costs, show, cond){
             if ((!cond || cond()) && payCosts($(this)[0])){
                 messageQueue(loc(`ex_${key}_result`),'info',false,['progress']);
                 if (show){ show(); }
+                setTimeout(renderEdenic, 0);
                 return true;
             }
             return false;
@@ -2136,9 +2140,9 @@ const edenicModules = {
             id: 'eden-breach_veil',
             title(){ return loc('ex_breach_veil_title'); },
             desc(){ return `<div>${loc('ex_breach_veil_title')}</div><div class="has-text-danger">${loc('ex_breach_veil_warn')}</div>`; },
-            reqs: { palace: 5, veil: 1 },
+            reqs: { palace: 7, veil: 1 },
             grant: ['oblivion',1],
-            condition(){ return !global.tech['oblivion'] && !global.race['pilgrim_path'] && !(global.eden['apotheosis'] && global.eden.apotheosis.count > 0); },
+            condition(){ return !global.tech['oblivion'] && !global.race['pilgrim_path'] && !!global.eden['apotheosis']; },
             queue_complete(){ return global.tech['oblivion'] ? 0 : 1; },
             no_queue(){ return true; },
             cost: {
@@ -2249,7 +2253,7 @@ const edenicModules = {
             desc: loc('eden_apotheosis'),
             reqs: { palace: 7 },
             condition(){
-                return global.eden.hasOwnProperty('apotheosis') && global.eden.apotheosis.count === 0 && !global.tech['oblivion'];
+                return global.eden.hasOwnProperty('apotheosis') && global.eden.apotheosis.count === 0;
             },
             queue_complete(){ return 0; },
             no_multi: true,
@@ -2572,11 +2576,19 @@ const edenicModules = {
             },
             flair(){ return loc('ex_doom_engine_flair'); }
         },
+        containment_spire: exB('containment_spire', { oblivion: 4 }, { Money: 15000000000, Neutronium: 30000000, Orichalcum: 30000000 }, 1.15),
+        seal_fracture: exMission('seal_fracture', { oblivion: 4 }, ['oblivion',5],
+            { Money: 400000000000, Soul_Gem: 2000 }, null,
+            function(){ return exHas('containment_spire', 30); }),
+        singularity_lens: exB('singularity_lens', { oblivion: 5 }, { Money: 25000000000, Bolognium: 40000000, Asphodel_Powder: 12000 }, 1.18),
+        measure_singularity: exMission('measure_singularity', { oblivion: 5 }, ['oblivion',6],
+            { Money: 800000000000, Asphodel_Powder: 500000 }, null,
+            function(){ return exHas('singularity_lens', 20) && global.eden.ex_abyss && global.eden.ex_abyss.floor >= 100; }),
         extinction: {
             id: 'eden-extinction',
             title(){ return loc('ex_extinction_title'); },
             desc(){ return `<div>${loc('ex_extinction_title')}</div><div class="has-text-danger">${loc('ex_extinction_warn')}</div>`; },
-            reqs: { oblivion: 4 },
+            reqs: { oblivion: 6 },
             queue_complete(){ return 0; },
             no_multi: true,
             cost: {},
@@ -2585,7 +2597,7 @@ const edenicModules = {
                 return `<div>${loc('ex_extinction_effect')}</div>${extinctionProjection()}`;
             },
             action(args){
-                if (global.tech['oblivion'] >= 4 && payCosts($(this)[0])){
+                if (global.tech['oblivion'] >= 6 && payCosts($(this)[0])){
                     extinction();
                     return true;
                 }
@@ -2807,3 +2819,5 @@ export function mechStationEffect(){
         global.eden.mech_station.effect = 120;
     }
 }
+
+exHooks.renderOblivion = renderOblivion;
