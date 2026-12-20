@@ -1,10 +1,13 @@
+import { skilledActive } from './skilled.js';
 // Expansion 3.0 core: superusers, the Trial of the Gods seal, low-FPS lite mode, offline play (service worker),
 // the movable changelog, new random events (with temporary buffs) and pets.
 import { global, exTrialSeal, exIsSuper, exSuperMint } from './vars.js';
 import { loc } from './locale.js';
 import { exHooks } from './expansion2.js';
-import { messageQueue, vBind } from './functions.js';
+import { messageQueue, vBind, drawPet } from './functions.js';
+import { ex3 as permanentState } from './experm.js';
 import { arenaOpts } from './exarena.js';
+import { abyssLeave } from './extower.js';
 
 // ------------------------------------------------------------------ save hook (called right before every save)
 export function exSaveHook(){
@@ -12,25 +15,28 @@ export function exSaveHook(){
 }
 
 // ------------------------------------------------------------------ superusers
-// The first two players to reach Apotheosis (checked online with a shared counter) become superusers. Their token is
+// The first two players to reach the revised Oblivion ending (checked online with a shared counter) become superusers. Their token is
 // kept in this browser and added to the end of exported save codes, never inside the save data.
-const counterUrl = 'https://abacus.jasoncameron.dev/hit/evolve-fanfork-v3/first-apotheosis';
+const counterUrl = 'https://abacus.jasoncameron.dev/hit/evolve-fanfork-v3/first-extinction-v3021';
 exHooks.exportSuffix = function(){
     if (!exIsSuper()){ return ''; }
     try { return '!EVSU.' + localStorage.getItem('evolve-su'); } catch (e){ return ''; }
 };
-exHooks.onApotheosis = function(){
-    if (exIsSuper() || global.stats['ex_su_done']){ return; }
-    global.stats['ex_su_pending'] = 1;
+exHooks.onExtinction = function(){
+    if (exIsSuper() || global.stats['ex_su_ext_done']){ return; }
+    global.stats['ex_su_ext_pending'] = 1;
 };
+let superBusy = false;
 function superCheck(){
-    if (!global.stats['ex_su_pending'] || global.stats['ex_su_done'] || exIsSuper()){ return; }
+    if (superBusy){ return; }
+    if (!global.stats['ex_su_ext_pending'] || global.stats['ex_su_ext_done'] || exIsSuper()){ return; }
     if (typeof fetch !== 'function' || (typeof navigator !== 'undefined' && navigator.onLine === false)){ return; }
+    superBusy = true;
     fetch(counterUrl, { cache: 'no-store' }).then(r => r.json()).then(function(j){
         let n = Number(j && j.value);
         if (!isFinite(n) || n <= 0){ return; }
-        global.stats['ex_su_done'] = 1;
-        delete global.stats['ex_su_pending'];
+        global.stats['ex_su_ext_done'] = 1;
+        delete global.stats['ex_su_ext_pending'];
         if (n <= 2){
             let id = '';
             let chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -38,12 +44,12 @@ function superCheck(){
             try { localStorage.setItem('evolve-su', exSuperMint(id)); } catch (e){}
             messageQueue(loc('ex3_super_granted',[n]),'special',true,['achievements']);
         }
-    }).catch(function(){ /* offline: try again later */ });
+    }).catch(function(){ /* offline: try again later */ }).finally(function(){ superBusy = false; });
 }
 export function exSuper(){ return exIsSuper(); }
 
 // ------------------------------------------------------------------ lite mode (pictures off when the game is slow)
-let fps = { frames: 0, start: 0, slow: 0 };
+let fps = { frames: 0, start: 0, slow: 0, auto: typeof navigator !== 'undefined' && /CrOS/.test(navigator.userAgent) };
 function applyLite(on){
     arenaOpts.lite = on;
     $('body').toggleClass('ex-lite', on);
@@ -61,7 +67,7 @@ function fpsWatch(now){
     if (now - fps.start >= 2000){
         let rate = fps.frames * 1000 / (now - fps.start);
         fps.start = now; fps.frames = 0;
-        if (global.settings['exLite'] !== 'auto' || fps.auto){ return; }
+        if ((global.settings['exLite'] || 'auto') !== 'auto' || fps.auto){ return; }
         fps.slow = rate < 22 ? fps.slow + 1 : 0;
         if (fps.slow >= 3){
             fps.auto = true;
@@ -79,17 +85,19 @@ const css = `
 #mTabTrial, #mTabMap, #mTabEvent { height: calc(100vh - 7.5rem); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding-bottom: 3rem; }
 #exEclipse, #arpaExVoid, #arpaExAltar { padding-bottom: 3rem; }
 .ex-card.ex-can { border-color: #2fbf71 !important; box-shadow: inset 0 0 0 1px rgba(47,191,113,.45); }
-.ex-card.ex-can .button { background: #2e7d32 !important; border-color: #2e7d32 !important; color: #fff !important; }
+.ex-card.ex-can .button { border-color: currentColor; }
 .ex-card.ex-cant { opacity: .6; border-style: dashed !important; }
-.ex-card.ex-cant .button { color: #e05555 !important; border-color: rgba(224,85,85,.6) !important; }
+.ex-card.ex-cant .button { opacity: .5; }
 .ex-card.ex-maxed { border-color: #d4af37 !important; }
 .ex-card.ex-maxed .button { color: #d4af37 !important; }
 .ex-card .ex-need { color: #e05555; font-size: .8rem; }
-.arpaProject .buy .button.ex-arpa-can { border-color: #2fbf71 !important; color: #2fbf71 !important; }
-.arpaProject .buy .button.ex-arpa-cant { opacity: .5 !important; color: #e05555 !important; border-style: dashed !important; }
+.arpaProject .buy .button.ex-arpa-can { opacity: 1; }
+.arpaProject .buy .button.ex-arpa-cant { opacity: .5 !important; }
 .main .resTabs > section { padding-bottom: 6rem; }
 #popper.ex-sticky { pointer-events: auto; max-height: 70vh; overflow-y: auto; }
-body.ex-lite .ex-art, body.ex-lite .ex-banner, body.ex-lite svg.ex-icon, body.ex-lite .ex-pic { display: none !important; }
+body.ex-lite svg, body.ex-lite img, body.ex-lite canvas, body.ex-lite .ex-art, body.ex-lite .ex-banner, body.ex-lite svg.ex-icon, body.ex-lite .ex-pic, body.ex-lite #playerPet svg { display: none !important; }
+body.ex-lite .ex-pyr-map svg { display: block !important; }
+.ex-ach-failed { color: #d9534f; border-color: #d9534f !important; }
 .ex-ach-locked { opacity: .45; filter: grayscale(1); }
 .achievement .ex-ach-pct { display: block; width: auto; font-size: .75rem; }
 .achievement .ex-ach-bar { display: block; width: 100%; max-width: 20rem; }
@@ -165,7 +173,7 @@ export function exPetRelease(i){
 export function exPetRename(i, name){
     name = String(name || '').replace(/[<>&"'`]/g, '').trim().slice(0, 24);
     if (!name){ return; }
-    if (i === 'orig'){ if (global.race['pet']){ global.race.pet.custom = name; $('#playerPet').empty(); } }
+    if (i === 'orig'){ if (global.race['pet']){ global.race.pet.custom = name; drawPet(); } }
     else if (pets()[i]){ pets()[i].name = name; }
 }
 function petBonus(kind){
@@ -219,6 +227,7 @@ export function exPetPanel(parent){
                     <div>{{ p.desc }}</div>
                     <div style="display:flex;gap:.25rem;margin-top:.2rem">
                         <input class="input is-small" style="width:8rem" maxlength="24" :placeholder="p.name" v-model="names[p.i]">
+                        <button v-if="p.i !== 'orig'" class="button is-small" @click="pet(p.i)">Pet</button>
                         <button class="button is-small" @click="rename(p.i)">${loc('ex3_pet_rename')}</button>
                         <button v-if="p.i !== 'orig'" class="button is-small is-outlined" @click="release(p.i)">${loc('ex3_pet_release')}</button>
                     </div>
@@ -246,6 +255,7 @@ export function exPetPanel(parent){
                 });
                 return out;
             },
+            pet(i){ let p = pets()[i]; if (p){ p.petted = (p.petted || 0) + 1; messageQueue(`${p.name} enjoys your company.`, 'success', false, ['events']); } },
             rename(i){ exPetRename(i, this.names[i]); this.names[i] = ''; this.t.n++; },
             release(i){ exPetRelease(i); this.t.n++; }
         }
@@ -320,6 +330,7 @@ export const exMajorEvents = {
 };
 
 function eventTick(){
+    if (skilledActive()){ return; }
     if (!global.race || global.race.species === 'protoplasm' || !global.resource[global.race.species]){ return; }
     let e = evState();
     // buffs wear off
@@ -342,12 +353,49 @@ function eventTick(){
     else { e.m--; }
 }
 
+function prestigeSidebar(){
+    if (!$('#resources').length || $('#exPrestigeResources').length){ return; }
+    permanentState();
+    $('#resources').append('<div id="exPrestigeResources"><div v-for="r in currencies()" :key="r.key"><span>{{ r.name }}</span> <span class="has-text-warning">{{ r.amount }}</span></div></div>');
+    vBind({
+        el: '#exPrestigeResources',
+        data: { stats: global.stats, portal: global.portal },
+        methods: {
+            currencies(){
+                let s = this.stats.ex3;
+                let result = ['sigils','shards','relics','seals'].filter(k => s[k] > 0).map(k => ({ key: k, name: loc(`ex3_cur_${k}`), amount: Math.floor(s[k]).toLocaleString() }));
+                let temple = this.portal.ex_eclipse;
+                if (temple && temple.stones > 0){ result.push({ key: 'stones', name: loc('ex3_cur_stones'), amount: Math.floor(temple.stones).toLocaleString() }); }
+                return result;
+            }
+        }
+    });
+}
 // ------------------------------------------------------------------ init / daily
 export function exCoreInit(){
+    let persistent = permanentState();
+    if (!(persistent.void_revision >= 2)){
+        persistent.void_revision = 2;
+        if (global.tech.oblivion >= 4){
+            if (global.eden.ex_abyss){ abyssLeave(); }
+            global.tech.oblivion = 1;
+            delete global.tech.descent;
+            delete global.tech.obl_up;
+            ['void_anchor','entropy_siphon','bone_cathedral','doom_engine','ex_abyss','containment_spire','singularity_lens'].forEach(key => { delete global.eden[key]; });
+            if (global.eden.apotheosis){ global.eden.apotheosis.count = 0; }
+            if (global.resource.Blessed_Essence){ global.resource.Blessed_Essence.amount = Math.max(1,global.resource.Blessed_Essence.amount); global.resource.Blessed_Essence.display = true; }
+            if (global.settings.eden){ global.settings.eden.wastes = false; global.settings.eden.heart = false; global.settings.eden.threshold = true; global.settings.eden.void = false; }
+            setTimeout(function(){
+                messageQueue('Oblivion has been rebuilt. Your expedition returns to the threshold, and Apotheosis remains available. Permanent Abyss Shards and upgrades are preserved.', 'warning', true, ['progress']);
+                if (exHooks.renderOblivion){ exHooks.renderOblivion(); }
+            }, 0);
+        }
+    }
     injectCss();
+    prestigeSidebar();
     registerOffline();
     if (!global.settings['exLite']){ global.settings['exLite'] = 'auto'; }
-    applyLite(global.settings['exLite'] === 'on');
+    exLiteSet(global.settings.exLite);
     requestAnimationFrame(fpsWatch);
     if (global.race && global.race['ex_tainted_msg']){
         delete global.race['ex_tainted_msg'];
@@ -358,6 +406,9 @@ export function exCoreInit(){
 let dayCount = 0;
 export function exCoreDaily(){
     eventTick();
+    prestigeSidebar();
+    if (exHooks.skillStatus){ exHooks.skillStatus(); }
     dayCount++;
+    if (dayCount % 10 === 0 && exHooks.trackAchievements){ exHooks.trackAchievements(); }
     if (dayCount % 120 === 0){ superCheck(); }
 }

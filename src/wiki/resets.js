@@ -305,4 +305,9 @@ export function resetsPage(content){
     prestigeCalc(section,'plasmid',false,'eden');
     prestigeCalc(section,'phage',false,'eden');
     sideMenu('add',`resets-prestige`,'eden',loc('wiki_resets_eden'));
+    ['extinction','abyssal','transcend','pharaoh'].forEach(key => {
+        infoBoxBuilder(mainContent, { name: key, template: 'resets', paragraphs: 1, h_level: 2 });
+        sideMenu('add', 'resets-prestige', key, loc(`wiki_resets_${key}`));
+    });
+
 }

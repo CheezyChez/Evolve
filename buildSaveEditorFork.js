@@ -15,7 +15,7 @@ function items(block){
 }
 function between(src, a, b){ const i = src.indexOf(a); const j = src.indexOf(b, i + a.length); return src.slice(i, j); }
 const groups = [];
-const shops = [['perm','perm','ex3_shop_perm'],['harmony','hg','ex3_shop_harmony'],['tower','up_tower','ex3_shop_tower'],['void','up_void','ex3_shop_void'],['altar','up_altar','ex3_shop_altar']];
+const shops = [['perm','perm','ex3_shop_perm'],['harmony','hg','ex3_shop_harmony'],['tower','up_tower','ex3_shop_tower'],['void','up_void','ex3_shop_void'],['conquest','up_conquest','ex3_shop_conquest'],['eclipse','up_eclipse','ex3_shop_eclipse'],['altar','up_altar','ex3_shop_altar']];
 const shopSrc = between(perm, 'export const exShops = {', '\n};');
 shops.forEach(([shop, store, title], i) => {
     const next = shops[i + 1] ? `\n    ${shops[i + 1][0]}: {` : '\n};';

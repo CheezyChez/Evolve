@@ -1,3 +1,5 @@
+import { expansionSpecies, expansionGenera } from './species.js';
+import { skilledActive } from './skilled.js';
 import { global, set_alevel, set_ulevel } from './vars.js';
 import { clearElement, popover, flib, calc_mastery, masteryType, calcPillar, svgIcons, svgViewBox, format_emblem, getBaseIcon, sLevel, vBind, calcQueueMax, calcRQueueMax, messageQueue, eventActive, easterEgg, getHalloween, trickOrTreat, harmonyEffect } from './functions.js';
 import { races, genus_def } from './races.js';
@@ -6,7 +8,8 @@ import { universe_affixes, universe_types, piracy } from './space.js';
 import { monsters } from './portal.js';
 import { loc } from './locale.js'
 import { perkRank, scenarioAchieves } from './functions.js';
-import { exPerkData, exMilestoneHTML, towerHooks } from './expansion2.js';
+import { exPermanentPerkRows } from './experm.js';
+import { exPerkData, exMilestoneHTML, towerHooks, exHooks } from './expansion2.js';
 
 const achieve_list = {
     misc: [
@@ -53,6 +56,11 @@ const achieve_list = {
         'plague','endless_night','iron_rule','last_light','extinction_event','abyssal_path','pilgrim_path','rationed','one_gov','tower_conqueror','tower_master15','pharaoh_slayer','abyss_diver','xmas_spirit'
     ],
 };
+
+achieve_list.species.push(...Object.keys(expansionSpecies).map(key => `extinct_${key}`));
+achieve_list.challenge.push('skilled_storage','skilled_architect','skilled_campaign');
+achieve_list.genus.push('genus_omnivore');
+achieve_list.genus.push(...expansionGenera.map(key => `genus_${key}`));
 
 const flairData = {
     colonist: [flib('name')]
@@ -330,7 +338,8 @@ export function universeAffix(universe){
     }
 }
 
-export function unlockAchieve(achievement,small,rank,universe){
+export function unlockAchieve(achievement,small,rank,universe,recorded = false){
+    let achievementStore = skilledActive() ? global.stats.ex_skill_earned : global.stats.achieve;
     if (global.race.universe !== 'micro' && small === true){
         return false;
     }
@@ -341,28 +350,29 @@ export function unlockAchieve(achievement,small,rank,universe){
     let a_level = scenarioAchieves.includes(achievement) ? origAlevel() : alevel();
     let unlock = false;
     let redraw = false;
-    if (typeof rank === "undefined" || rank > a_level){
+    if (typeof rank === "undefined" || (!recorded && rank > a_level)){
         rank = a_level;
     }
+    rank = Math.max(1,Math.min(10,rank));
     let upgrade = true;
-    if (typeof global.stats.achieve[achievement] === "undefined"){
-        global.stats.achieve[achievement] = { l: 0 };
+    if (typeof achievementStore[achievement] === "undefined"){
+        achievementStore[achievement] = { l: 0 };
         upgrade = false;
     }
     if ((global.race.universe === 'micro' && small === true) || (global.race.universe !== 'micro' && small !== true)){
-        if (global.stats.achieve[achievement] && global.stats.achieve[achievement].l < rank){
+        if (achievementStore[achievement] && achievementStore[achievement].l < rank){
             global.settings.showAchieve = true;
-            global.stats.achieve[achievement].l = rank;
+            achievementStore[achievement].l = rank;
             messageQueue(loc(upgrade ? 'achieve_unlock_achieve_upgrade' : 'achieve_unlock_achieve', [achievements[achievement].name] ),'special',false,['achievements']);
             redraw = true;
             unlock = true;
         }
     }
-    if (global.stats.achieve[achievement] && universe !== 'l'){
+    if (achievementStore[achievement] && universe !== 'l'){
         let u_affix = universe || universeAffix();
-        if (!global.stats.achieve[achievement][u_affix] || (global.stats.achieve[achievement][u_affix] && global.stats.achieve[achievement][u_affix] < rank)){
-            let i_upgrade = global.stats.achieve[achievement][u_affix] ? true : false;
-            global.stats.achieve[achievement][u_affix] = rank;
+        if (!achievementStore[achievement][u_affix] || (achievementStore[achievement][u_affix] && achievementStore[achievement][u_affix] < rank)){
+            let i_upgrade = achievementStore[achievement][u_affix] ? true : false;
+            achievementStore[achievement][u_affix] = rank;
             redraw = true;
             if (!unlock){
                 messageQueue(loc(i_upgrade ? 'achieve_unlock_achieve_icon_upgrade' : 'achieve_unlock_achieve_icon', [achievements[achievement].name] ),'special',false,['achievements']);
@@ -378,6 +388,7 @@ export function unlockAchieve(achievement,small,rank,universe){
 }
 
 export function unlockFeat(feat,small,rank){
+    let featStore = skilledActive() ? global.stats.ex_skill_feats : global.stats.feat;
     if ((global.race.universe === 'micro' && small !== true) || (global.race.universe !== 'micro' && small === true)){
         return false;
     }
@@ -389,10 +400,10 @@ export function unlockFeat(feat,small,rank){
     if (typeof rank === "undefined" || rank > a_level){
         rank = a_level;
     }
-    if (!global.stats.feat[feat] || (global.stats.feat[feat] && global.stats.feat[feat] < rank)){
-        let upgrade = global.stats.feat[feat] ? true : false;
+    if (!featStore[feat] || (featStore[feat] && featStore[feat] < rank)){
+        let upgrade = featStore[feat] ? true : false;
         global.settings.showAchieve = true;
-        global.stats.feat[feat] = rank;
+        featStore[feat] = rank;
         messageQueue(loc(upgrade ? 'feat_upgraded' : 'feat_unlocked', [feats[feat].name] ),'special',false,['achievements']);
         drawPerks();
         drawAchieve();
@@ -421,6 +432,7 @@ export function setupStats(){
 }
 
 export function drawAchieve(args){
+    if (exHooks.trackAchievements){ exHooks.trackAchievements(); }
     clearElement($('#achievePanel'));
     let achieve = $('#achievePanel');
     let earned = 0;
@@ -455,8 +467,13 @@ export function drawAchieve(args){
             if (global.stats.achieve[achievement]){ return; }
             let pr = exAchieveProgress(achievement);
             let pct = pr ? Math.min(100, Math.floor(pr[0] / pr[1] * 100)) : 0;
-            let label = pr ? `${pr[0]} / ${pr[1]} (${pct}%)` : `0%`;
-            achieve.append($(`<b-tooltip :label="flair('${achievement}')" position="is-bottom" size="is-small" animated><div class="achievement ex-ach-locked"><span class="has-text-grey">${achievements[achievement].name}</span><span>${achievements[achievement].desc}</span><span class="ex-ach-bar" title="${label}"><span style="width:${pct}%"></span></span><span class="ex-ach-pct">${label}</span></div></b-tooltip>`));
+            let history = global.stats.ex_ach_progress && global.stats.ex_ach_progress[achievement] || {};
+            let best = history.best || 0;
+            let possible = achievementPossible(achievement);
+            let failed = !possible && history.possible;
+            let label = pr ? `${pr[0]} (${pct}%) / ${+(pr[1] * best / 100).toFixed(1)} (${best.toFixed(1)}%)` : `0%`;
+            let color = failed ? '#d9534f' : (possible ? '#c9a43b' : 'transparent');
+            achieve.append($(`<b-tooltip :label="flair('${achievement}')" position="is-bottom" size="is-small" animated><div class="achievement ${failed ? 'ex-ach-failed' : (pr && possible && pct > 0 ? '' : 'ex-ach-locked')}"><span class="has-text-grey">${achievements[achievement].name}</span><span>${achievements[achievement].desc}</span><span class="ex-ach-bar" title="${label}" style="position:relative"><span style="position:absolute;width:${best}%;background:#666"></span><span style="position:absolute;width:${possible ? pct : 0}%;background:${color}"></span></span><span class="ex-ach-pct">${label}</span></div></b-tooltip>`));
         });
     }
     set_alevel(level);
@@ -594,6 +611,28 @@ export function alevel(){
 }
 
 export function checkAchievements(){
+    if (!skilledActive()){
+        const earned = {
+            pharaoh_slayer: (global.stats.ex3 && global.stats.ex3.pharaoh > 0) || (global.portal.ex_eclipse && global.portal.ex_eclipse.pyr && global.portal.ex_eclipse.pyr.pharaoh),
+            abyss_diver: global.stats.ex3 && global.stats.ex3.abyss_best >= 100,
+            tower_conqueror: global.stats.ex3 && global.stats.ex3.toh_best >= 5,
+            tower_master15: global.stats.ex3 && global.stats.ex3.toh_best >= 15,
+            extinction_event: global.stats.extinction > 0,
+            xmas_spirit: global.stats.ex_event && ((global.stats.ex_event.id || '').startsWith('xmas') && global.stats.ex_event.spent >= 1000 || global.stats.ex_event.xmas_spent_best >= 1000),
+            abyssal_path: global.stats.ex_abyssal > 0,
+            pilgrim_path: global.stats.ex_transcend > 0
+        };
+        ['barren_soil','red_tape','cramped'].forEach(key => { earned[key] = global.race[`exp_done_${key}`]; });
+        Object.keys(earned).forEach(key => {
+            let rank = 1;
+            if (key.startsWith('tower_') && global.stats.ex3){
+                let threshold = key === 'tower_master15' ? 15 : 5;
+                Object.entries(global.stats.ex3.toh_perk || {}).forEach(([difficulty,stars]) => { if (Number(difficulty) >= threshold){ rank = Math.max(rank,stars); } });
+            }
+            if (earned[key] && (!global.stats.achieve[key] || global.stats.achieve[key].l < rank)){ unlockAchieve(key,false,rank,undefined,true); }
+        });
+    }
+
     let a_level = alevel();
 
     for (let t_level=a_level; t_level >= 0; t_level--){
@@ -940,21 +979,75 @@ export function checkAdept(){
     return rank;
 }
 
+function achievementPossible(name){
+    if (global.race.species === 'protoplasm'){ return false; }
+    if (name.startsWith('extinct_')){ return name === `extinct_${global.race.species}`; }
+    if (name.startsWith('genus_')){ return name === `genus_${races[global.race.species].type}`; }
+    if (name.startsWith('biome_')){ return name === `biome_${global.city.biome}`; }
+    if (name.startsWith('skilled_')){ return !!(global.race.ex_skill && name === `skilled_${global.race.ex_skill.mode}`); }
+    if (name === 'doomsday'){ return !!global.race.doomsday && global.stats.days <= 2000; }
+    if (scenarioAchieves.includes(name)){ return !!(global.race[name] || global.race[`exp_done_${name}`]); }
+    const universes = { vigilante: 'evil', heavyweight: 'heavy', microbang: 'micro', eviltwin: 'antimatter', soul_sponge: 'magic' };
+    return !universes[name] || universes[name] === global.race.universe;
+}
+exHooks.trackAchievements = function(){
+    if (!global.stats.ex_ach_progress){ global.stats.ex_ach_progress = {}; }
+    Object.keys(achievements).forEach(name => {
+        let progress = exAchieveProgress(name);
+        if (!progress || !(progress[1] > 0)){ return; }
+        let record = global.stats.ex_ach_progress[name];
+        if (typeof record === 'number'){ record = { best: record, current: 0, run: global.stats.reset }; }
+        if (!record){ record = { best: 0, current: 0, run: global.stats.reset, possible: achievementPossible(name) }; }
+        if (record.run !== global.stats.reset){
+            record.best = Math.max(record.best || 0,record.current || 0);
+            record.current = 0;
+            record.run = global.stats.reset;
+            record.possible = achievementPossible(name);
+        }
+        if (achievementPossible(name)){ record.possible = true; }
+        record.current = Math.max(record.current || 0,Math.min(100,progress[0] / progress[1] * 100));
+        global.stats.ex_ach_progress[name] = record;
+    });
+};
+
 // Expansion 3.0: progress toward a locked achievement, as [have, need] (or null when it can't be measured)
 function exAchieveProgress(name){
     let count = function(frag){
         return Object.keys(achievements).filter(k => k.startsWith(frag) && global.stats.achieve[k]).length;
     };
+    let madProgress = [global.tech.primitive,global.tech.smelting,global.tech.high_tech >= 3,global.tech.high_tech >= 7,global.tech.uranium,global.tech.mad].filter(Boolean).length;
+    let seedProgress = [global.tech.space,global.tech.moon,global.tech.gas,global.tech.genesis >= 1,global.tech.genesis >= 4,global.tech.genesis >= 7].filter(Boolean).length;
+    if (name.startsWith('extinct_')){ return [name === `extinct_${global.race.species}` ? madProgress : 0,6]; }
+    if (name.startsWith('genus_') || name.startsWith('biome_')){ return [achievementPossible(name) ? seedProgress : 0,6]; }
     switch (name){
+        case 'apocalypse': return [madProgress,6];
+        case 'seeder': return [seedProgress,6];
+        case 'ascended': return [global.interstellar.ascension_machine ? global.interstellar.ascension_machine.count : 0,100];
+        case 'barren_soil': return [global.resource[global.race.species] ? global.resource[global.race.species].amount : 0,150];
+        case 'cramped': return [global.city.shed ? global.city.shed.count : 0,50];
+        case 'red_tape': return [global.resource.Knowledge ? global.resource.Knowledge.max : 0,1000000];
+        case 'doomsday': return [global.interstellar.ascension_machine ? global.interstellar.ascension_machine.count : 0,100];
+        case 'abyssal_path': return [global.portal.abyssal_throne ? global.portal.abyssal_throne.count : 0,40];
+        case 'pilgrim_path': return [global.eden.stairway ? global.eden.stairway.count : 0,40];
+        case 'extinction_event': return [Math.max(0,global.tech.oblivion || 0),6];
+        case 'skilled_architect': return [global.race.ex_skill && global.race.ex_skill.mode === 'architect' ? madProgress : 0,6];
+        case 'skilled_storage': return [global.race.ex_skill && global.race.ex_skill.mode === 'storage' ? seedProgress : 0,6];
+        case 'skilled_campaign': return [global.race.ex_skill && global.race.ex_skill.mode === 'campaign' ? global.race.ex_skill.stage + seedProgress / 6 : 0,11];
         case 'mass_extinction': return [count('extinct_'), 25];
         case 'vigilante': return [count('extinct_'), 12];
         case 'creator': return [count('genus_'), 9];
         case 'heavyweight': return [count('genus_'), 8];
         case 'explorer': return [count('biome_'), 6];
-        case 'tower_conqueror': return [Math.min(5, global.stats['ex3'] ? global.stats.ex3.toh_best || 0 : 0), 5];
-        case 'tower_master15': return [global.stats['ex3'] ? global.stats.ex3.toh_best || 0 : 0, 15];
-        case 'abyss_diver': return [Math.min(100, global.stats['ex3'] ? global.stats.ex3.abyss_best || 0 : 0), 100];
-        case 'pharaoh_slayer': return [global.stats['ex3'] && global.stats.ex3.eclipse_best ? Math.min(50, global.stats.ex3.eclipse_best) : 0, 50];
+        case 'tower_conqueror': return [global.portal.ex_toh ? Math.min(5,global.portal.ex_toh.done || 0) : 0,5];
+        case 'tower_master15': return [global.portal.ex_toh ? global.portal.ex_toh.done || 0 : 0,15];
+        case 'abyss_diver': return [global.eden.ex_abyss ? global.eden.ex_abyss.floor || 0 : 0,100];
+        case 'pharaoh_slayer': {
+            let temple = global.portal.ex_eclipse;
+            let maze = temple && temple.pyr;
+            let templeProgress = temple ? Math.min(50, temple.floor) : 0;
+            let mazeProgress = maze && maze.nodes ? 50 * maze.nodes.filter(n => n.cleared).length / maze.nodes.length : 0;
+            return [+(templeProgress + mazeProgress).toFixed(1), 100];
+        }
         case 'xmas_spirit': return [Math.min(1000, global.stats['ex_event'] ? global.stats.ex_event.spent || 0 : 0), 1000];
     }
     return null;
@@ -2872,6 +2965,7 @@ export function drawPerks(){
         perks.append($(`<div class="has-text-caution">${loc(`perks_none`)}</div>`));
     }
     perks.append($(exMilestoneHTML(false)));
+    perks.append($(exPermanentPerkRows()));
 }
 
 export function drawStats(){

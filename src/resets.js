@@ -1,3 +1,4 @@
+import { skilledRecordReset, skilledRestore } from './skilled.js';
 import { global, save, seededRandom, webWorker, clearSavedMessages, clearStates } from './vars.js';
 import { tagEvent, calcPrestige, updateResetStats } from './functions.js';
 import { races, planetTraits } from './races.js';
@@ -791,7 +792,6 @@ export function apotheosis(){
     global.stats.phage += gains.phage;
     global.prestige.Harmony.count = +(global.prestige.Harmony.count + gains.harmony).toFixed(2);
     global.stats.harmony = +(global.stats.harmony + gains.harmony).toFixed(2);
-    if (exHooks.onApotheosis){ exHooks.onApotheosis(); }
 
     if (global.race['warlord']){
         global.prestige.Artifact.count += gains.artifact;
@@ -876,7 +876,7 @@ export function exResetGains(type){
             let relicMult = 1 + exHooks.permBonus('relics') / 100;
             return {
                 plasmid: Math.round(base.plasmid * 1.4), phage: Math.round(base.phage * 1.4),
-                supercoiled: Math.round(sc * 1.25), harmony: +(stars * (micro ? 0.3 : 1.2)).toFixed(2),
+                supercoiled: 0, harmony: +(stars * (micro ? 0.3 : 1.2)).toFixed(2),
                 artifact: micro ? 1 : Math.max(1, Math.floor(stars)), pdebt: base.pdebt || 0,
                 relics: Math.round((10 + stars * 6) * relicMult * (micro ? 0.25 : 1))
             };
@@ -888,9 +888,10 @@ export function exResetGains(type){
                 artifact: 0, pdebt: base.pdebt || 0
             };
         default:
+            base = calcPrestige('apotheosis');
             return {
-                plasmid: Math.round(base.plasmid * 1.25), phage: Math.round(base.phage * 1.25),
-                supercoiled: Math.round(sc * 1.5), harmony: +(stars * (micro ? 0.25 : 1)).toFixed(2),
+                plasmid: Math.round(base.plasmid * 2), phage: Math.round(base.phage * 2),
+                supercoiled: Math.round(base.supercoiled * 2), harmony: +(base.harmony * 2).toFixed(2),
                 artifact: micro ? 1 : Math.max(1, Math.floor(stars)), pdebt: base.pdebt || 0
             };
     }
@@ -908,6 +909,7 @@ export function transcendReset(){
     exReset('transcend');
 }
 export function pharaohReset(){
+    if (!towerHooks.canPharaohReset || !towerHooks.canPharaohReset()){ return false; }
     exReset('pharaoh');
 }
 towerHooks.pharaohReset = function(){ pharaohReset(); };
@@ -952,6 +954,7 @@ function exReset(type){
     global.stats.artifact += gains.artifact;
 
     if (type === 'extinction'){
+        if (exHooks.onExtinction){ exHooks.onExtinction(); }
         unlockAchieve('extinction_event');
     }
     if (type === 'pharaoh'){
@@ -960,7 +963,11 @@ function exReset(type){
         global.stats.ex3.pharaoh = (global.stats.ex3.pharaoh || 0) + 1;
         unlockAchieve('pharaoh_slayer');
     }
-    unlockAchieve(`extinct_${global.race.species}`);
+    if (type === 'transcend'){
+        unlockAchieve(`genus_${races[global.race.species].type}`);
+        unlockAchieve(`biome_${global.city.biome}`);
+    }
+    else { unlockAchieve(`extinct_${global.race.species}`); }
     checkAchievements();
 
     let srace = global.race.hasOwnProperty('srace') ? global.race.srace : false;
@@ -1419,6 +1426,7 @@ export function gardenOfEden(){
 }
 
 function resetCommon(args){
+    skilledRestore();
     trialUnseal();
     global.city = {
         calendar: {
@@ -1522,6 +1530,9 @@ const expansionResetTier = {
     'ascend': 4, 'ai apocalypse': 4, 'matrix': 4, 'retired': 4, 'descension': 5, 'eden': 5, 'apotheosis': 6, 'extinction': 6, 'abyssal': 5, 'transcend': 6
 };
 function expansionChallengeCheck(type){
+    if (exHooks.trackAchievements){ exHooks.trackAchievements(); }
+    skilledRecordReset(type);
+    if (global.race.ex_skill && (global.stats.ex_skilled || {})[global.race.ex_skill.mode] >= global.race.ex_skill.tier){ unlockAchieve(`skilled_${global.race.ex_skill.mode}`); }
     // Expansion: every Ascension and Apotheosis gives one permanent extra gene for the race lab (no cap)
     if (type === 'ascend' || type === 'apotheosis'){
         global.stats['ex_genes'] = (global.stats['ex_genes'] || 0) + 1;

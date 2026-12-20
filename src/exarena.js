@@ -54,6 +54,26 @@ function addSide(a, side, o){
     let n = Math.max(0, Math.floor(o.n || 0));
     if (n <= 0){ return []; }
     let have = a.units.filter(u => u.side === side && u.alive).length;
+    // Reinforcements with identical combat stats share a squad once the visual limit is reached.
+    // Keep wounded or differently equipped units separate so their combat behavior is preserved.
+    if (side === 'ally' && !o.boss && have >= MAX_FIGURES){
+        let squad = a.units.filter(u => u.alive && u.side === side && !u.boss && !u.wounded
+            && u.kind === (o.kind || 'soldier') && u.unitHp === o.hp && u.power === o.power
+            && u.rate === (o.rate || 1) && u.range === (o.range || 30) && u.speed === (o.speed || 12)
+            && u.ai === (o.ai || 'kite') && u.immortal === !!o.immortal && u.snow === !!o.snow
+            && u.r === (o.r || 2.2) && u.color === (o.color || null)
+            && u.armor === (o.armor || 0) && u.look === (o.look || null) && u.label === (o.label || '')
+            && u.stunAfter === (o.stunAfter || 0) && u.summonGap === (o.summonGap || 0)
+            && JSON.stringify(u.special) === JSON.stringify(o.special || null)
+            && JSON.stringify(u.weapons) === JSON.stringify(o.weapons || null))
+            .sort((x,y) => aliveCount(x) - aliveCount(y))[0];
+        if (squad){
+            squad.count += n;
+            squad.hp += o.hp * n;
+            squad.max += o.hp * n;
+            return [squad];
+        }
+    }
     let slots = Math.max(1, MAX_FIGURES - have);
     let figures = Math.min(n, slots);
     let base = Math.floor(n / figures), extra = n % figures;
@@ -110,13 +130,16 @@ export function arenaBanner(a, text, secs){
 
 // ------------------------------------------------------------------ simulation
 export function exArenaTick(dt){
+    if (!Number.isFinite(dt) || dt <= 0){ return; }
     let now = performance.now();
     Object.keys(arenas).forEach(function(id){
         let a = arenas[id];
         // a few sub-steps keep fast units and Time Speed accurate
-        let steps = Math.min(8, Math.max(1, Math.ceil(dt / 0.25)));
+        let elapsed = a.cfg.realTime ? 0.25 : dt;
+        let steps = Math.max(1, Math.ceil(elapsed / 0.05));
         a.units.forEach(function(u){ u.px = u.x; u.py = u.y; });
-        for (let i = 0; i < steps; i++){ step(a, dt / steps); }
+        for (let i = 0; i < steps; i++){ if (arenas[id] !== a){ break; }
+            step(a, elapsed / steps); }
         a.lastStep = now;
         a.stepDt = 250;
     });
@@ -528,6 +551,9 @@ export function arenaMount(id, container, opts){
     canvas.style.display = 'block';
     canvas.style.borderRadius = '6px';
     container.appendChild(canvas);
+    let summary = document.createElement('div');
+    summary.setAttribute('role', 'status');
+    container.appendChild(summary);
     let ctx = canvas.getContext('2d');
     let lastDraw = 0;
     function frame(now){
@@ -535,7 +561,13 @@ export function arenaMount(id, container, opts){
         requestAnimationFrame(frame);
         let cap = arenaOpts.lite ? 8 : arenaOpts.fpsCap;
         if (now - lastDraw < 1000 / cap){ return; }
-        if (document.hidden || canvas.offsetParent === null){ return; }
+        let state = arenas[id];
+        let boss = state && state.units.find(u => u.boss);
+        let text = state ? state.title + ' ' + state.sub : '';
+        if (boss){ text += ` ${boss.label}: ${bigNum(boss.hp)} / ${bigNum(boss.max)} (${(100 * boss.hp / boss.max).toFixed(1)}%)`; }
+        if (summary.textContent !== text){ summary.textContent = text; }
+        canvas.style.display = arenaOpts.lite || global.settings.exAnimations === false ? 'none' : 'block';
+        if (arenaOpts.lite || global.settings.exAnimations === false || document.hidden || canvas.offsetParent === null){ return; }
         lastDraw = now;
         let a = arenas[id];
         let cw = canvas.clientWidth || 600;

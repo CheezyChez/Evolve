@@ -1,3 +1,6 @@
+import { extraBuildings } from './path-content.js';
+import { expansionTraitBonus } from './species.js';
+import { skilledActive } from './skilled.js';
 // Expansion 2: harder scenarios, Milestones (permanent perks), new Hell / Eden / Oblivion buildings,
 // star and Mastery based reward scaling, and the artwork used by all of it.
 // Only imports vars.js and locale.js at load time (anything else would change module start-up order).
@@ -80,7 +83,7 @@ function pathBoost(key){
     let b = exBuildings[key];
     let r = global.race || {};
     let t = global.tech || {};
-    let cap = b.cap, per = b.per;
+    let cap = b.zone === 'oblivion' ? Infinity : b.cap, per = b.per;
     if ((r['abyssal_path'] && b.s === 'portal' && !b.zone) || (r['pilgrim_path'] && b.zone === 'gardens')){
         cap *= 2; per *= 1.5;
     }
@@ -144,12 +147,19 @@ export const exBuildings = {
     cradle_souls:     { s: 'eden',   kind: 'growth',  per: 3,   cap: 25, zone: 'gardens' },
     sky_treasury:     { s: 'eden',   kind: 'tax',     per: 2,   cap: 25, zone: 'gardens' },
     // Expansion 3.0: the 5 Hell Abyss buildings were removed (the Abyss is now a raid in Oblivion)
+    containment_spire: { s: 'eden', kind: 'storage', per: 1, cap: Infinity, zone: 'oblivion' },
+    singularity_lens: { s: 'eden', kind: 'know', per: 0.25, cap: Infinity, zone: 'oblivion' },
     void_anchor:      { s: 'eden',   kind: 'storage', per: 2,   cap: 25, zone: 'oblivion' },
     entropy_siphon:   { s: 'eden',   kind: 'tax',     per: 3,   cap: 25, zone: 'oblivion' },
     bone_cathedral:   { s: 'eden',   kind: 'growth',  per: 2,   cap: 25, morale: 1, zone: 'oblivion' },
     // Tower of Hell summit: reward for beating the Tower Lord (floor bonuses come from exbattle.js)
     tower_summit:     { s: 'portal', kind: 'food',    per: 0,   cap: 0,   zone: 'tower' },
 };
+Object.keys(extraBuildings).forEach(key => {
+    let b = extraBuildings[key];
+    if (b.bonus){ exBuildings[key] = { s: b.store, kind: b.bonus.kind, per: b.bonus.value, cap: Infinity, ...(b.store === 'eden' ? { zone: 'gardens' } : {}) }; }
+});
+
 export function exCount(key){
     let b = exBuildings[key];
     let store = global[b.s];
@@ -174,7 +184,7 @@ export function exBuildingEffect(key, wiki){
     if (b.morale){ text += ` ${loc('ex_bonus_morale',[b.morale])}`; }
     let have = wiki ? 0 : exCount(key);
     let capText = pb.cap === Infinity ? loc('ex_bonus_endless',[have]) : loc('ex_bonus_cap',[pb.cap, +(have * pb.per).toFixed(1)]);
-    return `<div>${text}</div><div class="has-text-caution">${capText}</div>`;
+    return `<div>${loc('ex3_lvl',[have])}</div><div>${text}</div><div class="has-text-caution">${capText}</div>`;
 }
 
 // ---------------------------------------------------------------- milestones (permanent perks)
@@ -235,6 +245,7 @@ function milestoneBonus(kind){
 // ---------------------------------------------------------------- totals used by the game
 // Bonus multiplier for food / storage / army / tax / growth, and Knowledge cost multiplier for 'know'
 export function exBonus(kind){
+    if (skilledActive()){ return 1; }
     // Trial of the Gods and Rationed Stars turn prestige bonuses off
     let trial = global.race && (global.race['divine_trial'] || global.race['rationed']);
     let perk = 0;
@@ -243,7 +254,7 @@ export function exBonus(kind){
             if (exPerkData[a].t === kind){ perk += lvl(a) * exPerkData[a].v; }
         });
     }
-    let pct = perk + (trial ? 0 : milestoneBonus(kind)) + buildingBonus(kind) + exHooks.modeBonus(kind) + exHooks.eventBonus(kind) + exHooks.permBonus(kind) + exHooks.petBonus(kind) + exHooks.govBonus(kind) + exHooks.arpaBonus(kind);
+    let pct = expansionTraitBonus(kind) + perk + (trial ? 0 : milestoneBonus(kind)) + buildingBonus(kind) + exHooks.modeBonus(kind) + exHooks.eventBonus(kind) + exHooks.permBonus(kind) + exHooks.petBonus(kind) + exHooks.govBonus(kind) + exHooks.arpaBonus(kind);
     if (kind === 'know'){
         // the -1% Permanent Upgrades compound on top, past the usual 50% floor
         return Math.max(0.5, 1 - pct / 100) * exHooks.permKnowMult();
@@ -251,14 +262,17 @@ export function exBonus(kind){
     return 1 + pct / 100;
 }
 export function exMoraleBonus(){
-    return milestoneBonus('morale') + buildingBonus('morale') + exHooks.eventBonus('morale') + exHooks.permBonus('morale') + exHooks.petBonus('morale') + exHooks.arpaBonus('morale');
+    if (skilledActive()){ return 0; }
+    return expansionTraitBonus('morale') + milestoneBonus('morale') + buildingBonus('morale') + exHooks.eventBonus('morale') + exHooks.permBonus('morale') + exHooks.petBonus('morale') + exHooks.arpaBonus('morale');
 }
 // Expansion 3.0: perks that raise the lowest your morale can fall
 export function exMinMorale(){
-    return exHooks.permBonus('minmorale') + exHooks.eventBonus('minmorale') + exHooks.petBonus('minmorale') + exHooks.arpaBonus('minmorale');
+    if (skilledActive()){ return 0; }
+    return expansionTraitBonus('minmorale') + exHooks.permBonus('minmorale') + exHooks.eventBonus('minmorale') + exHooks.petBonus('minmorale') + exHooks.arpaBonus('minmorale');
 }
 // Reset rewards (Plasmids, Phage, Dark Energy...): milestones and the Extinction perk
 export function exRewardMult(){
+    if (skilledActive()){ return 1; }
     let pct = milestoneBonus('reward') + exHooks.eventBonus('reward') + exHooks.permBonus('reward');
     if (!(global.race && global.race['divine_trial'])){
         pct += lvl('extinction_event') * exPerkData.extinction_event.v;
@@ -352,7 +366,7 @@ export function exMilestoneHTML(wiki){
         let done = !wiki && exMilestoneDone(m);
         let cur = wiki ? 0 : Math.min(m.get(), m.need);
         let bonus = Object.keys(m.b).map(function(k){ return loc(`ex_bonus_${k}`,[m.b[k]]); }).join(' ');
-        html += `<div class="ex-ms" style="display:flex;align-items:center;gap:.7rem;margin:.35rem 0;padding:.35rem .6rem;text-align:left;border:1px solid ${done ? '#c9a43b' : 'rgba(128,128,128,.35)'};border-radius:6px">${exIcon(m.icon, done || wiki, 36)}<div><span class="${done ? 'has-text-success' : 'has-text-warning'}">${loc(`ex_ms_${m.key}`)}</span> <span class="has-text-advanced">${loc(`ex_ms_${m.key}_goal`,[m.need.toLocaleString()])}${wiki ? '' : ` (${cur.toLocaleString()}/${m.need.toLocaleString()})`}</span><div>${bonus}</div></div></div>`;
+        html += `<div class="achievement"><span class="${done ? 'has-text-success' : 'has-text-advanced'}">${loc(`ex_ms_${m.key}`)}</span><span>${loc(`ex_ms_${m.key}_goal`,[m.need.toLocaleString()])}${wiki ? '' : ` (${cur.toLocaleString()}/${m.need.toLocaleString()})`} ${bonus}</span></div>`;
     });
     html += `</div>`;
     return html;

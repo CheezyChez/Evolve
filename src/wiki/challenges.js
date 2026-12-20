@@ -23,6 +23,11 @@ export function challengesPage(content){
         sideMenu('add',`challenges-gameplay`,'intro',loc('wiki_menu_intro'));
     }
     
+    {
+        infoBoxBuilder(mainContent,{ name: 'skilled', template: 'challenges', paragraphs: 4, h_level: 2 });
+        sideMenu('add','challenges-gameplay','skilled',loc('skill_title'));
+    }
+
     // Challenge Genes
     {   // Intro
         let genes = infoBoxBuilder(mainContent,{ name: 'genes_intro', template: 'challenges', paragraphs: 5, break: [4], h_level: 2,

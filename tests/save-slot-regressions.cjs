@@ -1,0 +1,13 @@
+process.chdir(require('node:path').resolve(__dirname,'..'));
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync('src/index.js','utf8');
+const methods=source.slice(source.indexOf('            slotName(i){'),source.indexOf('            liteDesc(){'));
+const values=new Map(),messages=[];let current='original fixture';let allow=true;let failWrite=false;
+const scope={window:{exportGame:()=>current,confirm:()=>allow},importGame:code=>{current=code;},localStorage:{getItem:key=>values.get(key)||null,setItem(key,value){if(failWrite)throw Error('Storage full');values.set(key,value);}},messageQueue:(...args)=>messages.push(args)};
+vm.runInNewContext('this.slots={'+methods+'$forceUpdate(){}};',scope);const s=scope.slots;
+s.slotRename(1,'  Migration regression  ');assert.equal(s.slotName(1),'Migration regression');s.slotSave(1);assert.equal(values.get('evolve-slot-1'),'original fixture');assert.equal(messages.at(-1)[1],'success');
+current='newer progress';s.slotLoad(1);assert.equal(current,'original fixture');assert.equal(values.get('evolve-slot-backup'),'newer progress');
+current='keep this progress';allow=false;s.slotLoad(1);assert.equal(current,'keep this progress');s.slotLoad(2);assert.equal(messages.at(-1)[1],'warning');
+s.slotRename(1,'');assert.equal(s.slotName(1),'Migration regression');s.slotRename(1,'a'.repeat(50));assert.equal(s.slotName(1).length,40);
+failWrite=true;s.slotSave(2);assert.equal(values.has('evolve-slot-2'),false);assert.equal(messages.at(-1)[1],'danger');allow=true;s.slotLoad(1);assert.equal(current,'keep this progress');assert.equal(messages.at(-1)[1],'danger');
+console.log('Passed save-slot naming, round-trip loading, backup preservation, cancelled and empty loads, name limits and storage failures.');

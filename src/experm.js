@@ -1,3 +1,4 @@
+import { skilledActive } from './skilled.js';
 // Expansion 3.0: everything you buy that stays after a reset (saved in global.stats.ex3, so it is the same for every
 // species and universe, and the price never goes back down).
 //  - Permanent Upgrades (ARPA -> CRISPR): paid with this run's resources, double cost per level
@@ -14,8 +15,8 @@ import { vBind, messageQueue } from './functions.js';
 export function ex3(){
     if (!global.stats['ex3'] || typeof global.stats.ex3 !== 'object'){ global.stats['ex3'] = {}; }
     let s = global.stats.ex3;
-    ['perm','hg','up_tower','up_void','up_altar'].forEach(function(k){ if (!s[k] || typeof s[k] !== 'object'){ s[k] = {}; } });
-    ['sigils','embers','shards','relics','pharaoh','toh_best','toh_runs','abyss_best','eclipse_best','gov_concord'].forEach(function(k){
+    ['perm','hg','up_tower','up_void','up_altar','up_eclipse','up_conquest'].forEach(function(k){ if (!s[k] || typeof s[k] !== 'object'){ s[k] = {}; } });
+    ['seals','sigils','embers','shards','relics','pharaoh','toh_best','toh_runs','abyss_best','eclipse_best','gov_concord'].forEach(function(k){
         if (typeof s[k] !== 'number' || !isFinite(s[k])){ s[k] = 0; }
     });
     if (!s.toh_perk || typeof s.toh_perk !== 'object'){ s.toh_perk = {}; }
@@ -81,12 +82,28 @@ export const exShops = {
         items: {
             vp_edge:     { kind: 'abyss_dmg',  val: 10, base: 8 },
             vp_ward:     { kind: 'abyss_hp',   val: 10, base: 8 },
-            vp_hunger:   { kind: 'shards',     val: 5,  base: 15 },
             vp_hollow:   { kind: 'storage',    val: 3,  base: 12 },
             vp_tribute:  { kind: 'tax',        val: 3,  base: 12 },
             vp_whisper:  { kind: 'know',       val: 2,  base: 15, max: 15 },
             vp_dread:    { kind: 'morale',     val: 1,  base: 25, max: 10 },
             vp_rift:     { kind: 'reward',     val: 2,  base: 30 }
+        }
+    },
+    conquest: {
+        store: 'up_conquest', cur: 'seals',
+        items: {
+            cq_legion: { kind: 'army', val: 0.5, base: 10 },
+            cq_supply: { kind: 'storage', val: 0.5, base: 10 },
+            cq_rations: { kind: 'food', val: 1, base: 15 }
+        }
+    },
+    eclipse: {
+        store: 'up_eclipse', cur: 'stones',
+        items: {
+            ecp_vault: { kind: 'storage', val: 0.5, base: 50 },
+            ecp_legion: { kind: 'army', val: 0.5, base: 60 },
+            ecp_harvest: { kind: 'food', val: 1, base: 50 },
+            ecp_dawn: { kind: 'minmorale', val: 1, base: 100, max: 20 }
         }
     },
     altar: {
@@ -128,23 +145,27 @@ export function exShopCost(shop, key){
 
 function have(cur){
     let s = ex3();
+    if (cur === 'stones'){ return global.portal && global.portal.ex_eclipse ? global.portal.ex_eclipse.stones : 0; }
     if (cur === 'Harmony'){ return global.prestige.Harmony ? global.prestige.Harmony.count : 0; }
-    if (['sigils','shards','relics'].includes(cur)){ return s[cur]; }
+    if (['seals','sigils','shards','relics'].includes(cur)){ return s[cur]; }
     return global.resource[cur] ? global.resource[cur].amount : 0;
 }
 function spend(cur, n){
     let s = ex3();
-    if (cur === 'Harmony'){ global.prestige.Harmony.count -= n; }
-    else if (['sigils','shards','relics'].includes(cur)){ s[cur] -= n; }
+    if (cur === 'stones'){ global.portal.ex_eclipse.stones -= n; }
+    else if (cur === 'Harmony'){ global.prestige.Harmony.count -= n; }
+    else if (['seals','sigils','shards','relics'].includes(cur)){ s[cur] -= n; }
     else { global.resource[cur].amount -= n; }
 }
 export function exCurName(cur){
+    if (cur === 'stones'){ return loc('ex3_cur_stones'); }
     if (cur === 'Harmony'){ return loc('resource_Harmony_name'); }
-    if (['sigils','shards','relics','embers'].includes(cur)){ return loc(`ex3_cur_${cur}`); }
+    if (['seals','sigils','shards','relics','embers'].includes(cur)){ return loc(`ex3_cur_${cur}`); }
     return global.resource[cur] ? global.resource[cur].name : cur;
 }
 
 export function exShopCan(shop, key){
+    if (trial()){ return false; }
     let it = exShops[shop].items[key];
     if (it.max && exLevel(shop, key) >= it.max){ return false; }
     if (shop === 'perm'){
@@ -165,21 +186,34 @@ export function exShopBuy(shop, key){
     return true;
 }
 
+export function exPermanentPerkRows(){
+    let rows = [];
+    Object.keys(exShops).forEach(shop => {
+        Object.keys(exShops[shop].items).forEach(key => {
+            let level = exLevel(shop, key), item = exShops[shop].items[key];
+            if (level > 0){
+                let value = shop === 'perm' && item.kind === 'know' ? (1 - (1 - item.val / 100) ** level) * 100 : level * item.val;
+                rows.push(`<div class="achievement"><span class="has-text-warning">${loc(`ex3_${key}`)} (${level})</span><span>${loc(`ex3_kind_${item.kind}`,[+value.toFixed(2)])}</span></div>`);
+            }
+        });
+    });
+    return rows.join('');
+}
 // ---------------------------------------------------------------- bonuses
-function trial(){ return global.race && global.race['divine_trial'] ? true : false; }
+function trial(){ if (skilledActive()){ return true; } return global.race && global.race['divine_trial'] ? true : false; }
 
 // Sum of a bonus kind (percent) from every shop, plus the Hellfire Embers you carry and the Tower's level perks
 export function exPermBonus(kind){
     if (trial() || (global.race && global.race['rationed'])){ return 0; }
     let total = 0;
+    let s = ex3();
     Object.keys(exShops).forEach(function(shop){
         let items = exShops[shop].items;
         Object.keys(items).forEach(function(k){
             // Permanent Upgrades that cut costs compound instead (see exPermKnowMult)
-            if (items[k].kind === kind && !(shop === 'perm' && kind === 'know')){ total += exLevel(shop, k) * items[k].val; }
+            if (items[k].kind === kind && !(shop === 'perm' && kind === 'know')){ total += (s[exShops[shop].store][k] || 0) * items[k].val; }
         });
     });
-    let s = ex3();
     if (kind === 'army' || kind === 'tax'){ total += emberBonus(s.embers) * (kind === 'army' ? 1 : 0.5); }
     // Tower of Hell: a small perk for every difficulty you've completed, better with more stars
     Object.keys(s.toh_perk).forEach(function(d){
@@ -225,7 +259,7 @@ export function exArpaBonus(kind){
         case 'growth': return r('ex_hotel') * 3;
         case 'know': return Math.min(r('ex_observatory'), 20);
         case 'morale': return Math.min(r('ex_hotel'), 15);
-        case 'minmorale': return Math.min(r('ex_colosseum'), 10);
+        case 'minmorale': return Math.min(r('ex_colosseum') * 2, 10);
     }
     return 0;
 }
@@ -426,11 +460,13 @@ export function shopIcon(kind, size){
 }
 
 // ---------------------------------------------------------------- ARPA hooks
+exHooks.genetics = function(parent){ if (parent && parent.length){ exShopPanel('perm', parent); } };
 exHooks.crispr = function(parent){
     if (!parent || !parent.length){ return; }
     parent.append(`<div class="ex-crispr-split" style="margin-top:1rem;border-top:1px solid rgba(128,128,128,.4);padding-top:.4rem"></div>`);
-    exShopPanel('perm', parent);
+
     exShopPanel('harmony', parent);
+    if (ex3().seals > 0){ exShopPanel('conquest', parent); }
     let s = ex3();
     if (global.tech['hell_tower'] || s.toh_best > 0 || s.sigils > 0){
         exShopPanel('tower', parent);
