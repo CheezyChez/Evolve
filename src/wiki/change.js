@@ -4,6 +4,15 @@ import { clearElement } from './../functions.js';
 
 export const changeList = [
     {
+        version: `3.0.25`,
+        date: `Unreleased`,
+        changes: [
+            `Fixed Events view refresh timers accumulating after redraws and prevented delayed callbacks from updating a replaced view.`,
+            `Arena summaries now obey the frame cap in Lite mode, with animations disabled and while hidden. Browsers without a 2D canvas context retain the text summary without a rendering crash. Combat simulation remains independent of rendering.`,
+            `New generator descriptions show modified live power output, and path-building descriptions include active path and research bonuses. Wiki descriptions retain base values.`
+        ]
+    },
+    {
         version: `3.0.24`,
         date: `Unreleased`,
         changes: [

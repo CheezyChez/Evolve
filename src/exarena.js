@@ -561,14 +561,14 @@ export function arenaMount(id, container, opts){
         requestAnimationFrame(frame);
         let cap = arenaOpts.lite ? 8 : arenaOpts.fpsCap;
         if (now - lastDraw < 1000 / cap){ return; }
+        lastDraw = now;
         let state = arenas[id];
         let boss = state && state.units.find(u => u.boss);
         let text = state ? state.title + ' ' + state.sub : '';
         if (boss){ text += ` ${boss.label}: ${bigNum(boss.hp)} / ${bigNum(boss.max)} (${(100 * boss.hp / boss.max).toFixed(1)}%)`; }
         if (summary.textContent !== text){ summary.textContent = text; }
-        canvas.style.display = arenaOpts.lite || global.settings.exAnimations === false ? 'none' : 'block';
-        if (arenaOpts.lite || global.settings.exAnimations === false || document.hidden || canvas.offsetParent === null){ return; }
-        lastDraw = now;
+        canvas.style.display = !ctx || arenaOpts.lite || global.settings.exAnimations === false ? 'none' : 'block';
+        if (!ctx || arenaOpts.lite || global.settings.exAnimations === false || document.hidden || canvas.offsetParent === null){ return; }
         let a = arenas[id];
         let cw = canvas.clientWidth || 600;
         let ch = Math.round(cw * H / W);

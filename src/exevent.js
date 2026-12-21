@@ -654,7 +654,11 @@ function seasonBanner(){
 
 // ------------------------------------------------------------------ tab
 let drawnSeason = null;
+let eventViewClock, eventViewMount, eventViewStart;
 export function drawEventTab(){
+    clearInterval(eventViewClock);
+    clearInterval(eventViewMount);
+    clearTimeout(eventViewStart);
     let tab = $('#mTabEvent');
     if (!tab.length){ return; }
     clearElement(tab);
@@ -810,16 +814,20 @@ export function drawEventTab(){
         }
     });
     // refresh the clock-based parts every few seconds
+    const view = document.getElementById('exEvent');
     let timer = setInterval(function(){
-        if (!document.getElementById('exEvent')){ clearInterval(timer); return; }
-        if (document.getElementById('exEvent').offsetParent !== null){ tick.n++; }
+        if (document.getElementById('exEvent') !== view){ clearInterval(timer); return; }
+        if (view.offsetParent !== null){ tick.n++; }
     }, 2000);
+    eventViewClock = timer;
     let mountArenas = function(){
+        if (document.getElementById('exEvent') !== view){ return; }
         let b = $('#exEvent .ex-boss-arena')[0], sn = $('#exEvent .ex-snow-arena')[0];
         if (b && !b.dataset.bound){ b.dataset.bound = 1; arenaMount('xmasboss', b, { theme: evNow ? evNow.sea.theme : 'xmas', idle: sl('ex3_boss_idle'), maxHeight: '260px' }); }
         if (sn && !sn.dataset.bound){ sn.dataset.bound = 1; arenaMount('snowball', sn, { theme: evNow && evNow.key !== 'xmas' ? evNow.sea.theme : 'snow', idle: sl('ex3_snow_idle'), maxHeight: '260px' }); }
     };
-    setTimeout(mountArenas, 50);
-    let mt = setInterval(function(){ if (!document.getElementById('exEvent')){ clearInterval(mt); return; } mountArenas(); }, 3000);
+    eventViewStart = setTimeout(mountArenas, 50);
+    let mt = setInterval(function(){ if (document.getElementById('exEvent') !== view){ clearInterval(mt); return; } mountArenas(); }, 3000);
+    eventViewMount = mt;
     exPetPanel(tab);
 }

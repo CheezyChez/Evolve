@@ -22,7 +22,7 @@ export function registerPathContent(actions, helpers){
             cost: Object.fromEntries(Object.entries(b.cost).map(([resource,base]) => [resource, function(offset,wiki){
                 return b.store === 'city' ? helpers.costMultiplier(key,offset,base,1.18,wiki) : helpers.spaceCostMultiplier(key,offset,base,1.18,b.store);
             }])),
-            effect(){ return b.power ? `+${b.power}MW` : loc(`ex_bonus_${b.bonus.kind}`,[b.bonus.value]); },
+            effect(wiki){ return b.power ? `+${wiki ? b.power : -helpers.powerModifier(-b.power)}MW` : helpers.exBuildingEffect(key,wiki); },
             action(){
                 if (!helpers.payCosts(this)){ return false; }
                 helpers.incrementStruct(this);
