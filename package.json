@@ -4,7 +4,7 @@
   "description": "Evolve Idle",
   "private": true,
   "scripts": {
-    "test": "node tests/expansion-regressions.cjs && node tests/skilled-regressions.cjs && node tests/deep-regressions.cjs && node tests/spending-network-regressions.cjs && node tests/save-slot-regressions.cjs && node tests/wiki-reference-regressions.cjs",
+    "test": "node tests/expansion-regressions.cjs && node tests/skilled-regressions.cjs && node tests/deep-regressions.cjs && node tests/spending-network-regressions.cjs && node tests/save-slot-regressions.cjs && node tests/wiki-reference-regressions.cjs && node tests/render-startup-regressions.cjs",
     "build": "npm run evolve && npm run evolve-less && npm run wiki && npm run wiki-less",
     "build-debug": "npm run evolve-debug && npm run evolve-less && npm run wiki-debug && npm run wiki-less",
     "build-win": "npm run evolve && npm run evolve-less-win && npm run wiki && npm run wiki-less-win",

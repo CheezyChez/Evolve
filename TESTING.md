@@ -4,7 +4,7 @@ Run `npm test` and `npm run build` from this directory.
 
 ## Automated checks
 
-Six regression suites exercise production modules or production functions with isolated state, UI and network boundaries.
+Seven regression suites exercise production modules or production functions with isolated state, UI and network boundaries.
 
 - Permanent shop costs, challenge exclusions, Spire selection without Blood Stones, unlimited tier progression and champion housing.
 - Skilled Run prestige isolation and restoration, construction limits, captured combat supplies through ten stages, new species counts, native and expansion tier-five trait values, and gene-point exclusion.
@@ -18,6 +18,8 @@ Six regression suites exercise production modules or production functions with i
 
 - Wiki references read the actual shop, power, Tower and challenge definitions, with coverage for every displayed localization key. The latest changelog must match the source version. Live and calculator Apotheosis results match at all ten stars in Standard, Micro, Antimatter and Heavy universes; all produce positive Phage.
 
+- The complete production building renderer initializes all eight expansion structures before binding, preserves owned counts and power settings, respects path gates, and continues from Alpha Centauri into later Interstellar regions.
+
 ## Browser observations
 
 The new session used an isolated localhost origin, leaving existing user saves untouched. It verified startup at version 3.0.22, ordinary Sentience, an old-ending Void fixture with a deployed Abyss army, the migration story message and restored Blessed Essence, 10x speed in Lite mode, hidden SVG artwork, Temple building counts on the Hell map, and saving/loading a named slot after the browser-discovered missing-import fix. The repaired slot operation produced its success message and retained its name after load, with no new browser errors. Earlier error entries remained in the browser's historical log.
@@ -25,6 +27,8 @@ The new session used an isolated localhost origin, leaving existing user saves u
 The preceding session also imported a cleaned save into the original v1.4.10 game and exercised a Human campaign victory through the normal controls.
 
 The 3.0.23 browser audit checked the current Challenges reference, changelog, reset count, new-genus species labels and combined Apotheosis widget without console errors. At ten stars the widget displayed 343 Supercoiled Plasmids and 14 Harmony in Standard, and 49 Supercoiled Plasmids and 3.5 Harmony in Micro; Phage was positive. A wiki achievement-message initialization error found during the first pass was fixed and rechecked in a fresh tab.
+
+The 3.0.24 browser audit reproduced the reported 3.0.23 failure using an isolated Human save without the new structure entries: only Alpha Centauri rendered, header bindings remained raw, and the console reported a missing `on` field. The rebuilt game loaded that same fixture with Alpha Centauri, Proxima Centauri, Helix Nebula, Neutron Star, Black Hole and Sirius visible, a working Stellar Collector, and no console errors. Repeated reloads passed. A second fixture retained seven collectors with three powered; its power controls and reload preserved those values. City Wind Farm and System views also rendered without errors. These fixtures do not replace validation against the user’s exact save.
 
 ## Arena stress measurement
 

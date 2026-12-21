@@ -6516,6 +6516,11 @@ export function setAction(c_action,action,type,old,prediction){
     if (c_action['region']){
         action = c_action.region;
     }
+    // Older saves may not contain newly unlocked structures yet. Initialize
+    // their defaults before power controls and Vue bind to the saved state.
+    if (typeof c_action.struct === 'function'){
+        initStruct(c_action);
+    }
     if (c_action['powered'] && !global[action][type]['on']){
         global[action][type]['on'] = 0;
     }
